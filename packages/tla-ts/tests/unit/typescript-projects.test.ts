@@ -34,7 +34,7 @@ describe("a check of a program in a tsconfig.json project", () => {
       const library = join(entry.directory, "library.ts");
       const text = fileSystem.readFileSync(library, "utf8");
       const isGrouped = scope === "group";
-      const compile = () =>
+      const compileGroup = () =>
         shareParsedFiles(async (releaseParsedFiles) => {
           const firstImport = getRunProgram(entry.path)?.getSourceFile(library);
           expect(firstImport).toBeDefined();
@@ -47,7 +47,7 @@ describe("a check of a program in a tsconfig.json project", () => {
           expect(nextImport === firstImport).toBe(isGrouped);
           return model;
         });
-      const model = await (isGrouped ? shareParsedFiles(compile) : compile());
+      const model = await (isGrouped ? shareParsedFiles(compileGroup) : compileGroup());
       expect(getRunSourceFile(library, text)).toBeUndefined();
       expect(model.isScript).toBe(false);
       if (!model.isScript) {
@@ -84,7 +84,7 @@ describe("a check of a program in a tsconfig.json project", () => {
       fileSystem.writeFileSync(join(library, "package.json"), '{"type":"module"}');
       fileSystem.writeFileSync(join(library, "index.ts"), 'export { value } from "./dep.js";');
       fileSystem.writeFileSync(join(library, "dep.ts"), "export const value = 1;");
-      const compile = (project: string) => {
+      const compileProject = (project: string) => {
         const root = join(directory, project);
         fileSystem.mkdirSync(root);
         fileSystem.writeFileSync(join(root, "tsconfig.json"), "{}");
@@ -93,9 +93,11 @@ describe("a check of a program in a tsconfig.json project", () => {
         fileSystem.writeFileSync(path, source);
         return compileToJsTla(source, path, runtime, { isModule: true });
       };
-      if (hasPriorLoad) compile("first");
+      if (hasPriorLoad) compileProject("first");
       fileSystem.writeFileSync(join(library, "dep.js"), "export const value = 2;");
-      expect(() => compile("second")).toThrow("Node loads from another file than TypeScript reads");
+      expect(() => compileProject("second")).toThrow(
+        "Node loads from another file than TypeScript reads",
+      );
     },
   );
 

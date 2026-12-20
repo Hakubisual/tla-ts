@@ -83,7 +83,6 @@ import {
   ROOT,
   SCRIPT_STEPS,
   STREAMS_FILE,
-  type Gate,
   type JsTlaRuntime,
   type LibraryParts,
   type WrittenPreparedHost,
@@ -95,13 +94,10 @@ registerHostIntlData({ getHostCalendars, getHostDateFormat, getHostTimeZone });
 
 export {
   AGENT_CONFIG,
-  CONFIG,
   getAgentSteps,
   getSchedulingReason,
   getScriptSteps,
-  ROOT,
   SCRIPT_STEPS,
-  type Gate,
   type JsTlaRuntime,
 };
 

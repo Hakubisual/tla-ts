@@ -1052,7 +1052,7 @@ const readSliceFromFd = (
   return out;
 };
 
-export const encodeCompiledProgramImage = (image: CompiledProgramImage): Uint8Array => {
+const encodeCompiledProgramImage = (image: CompiledProgramImage): Uint8Array => {
   const partCount = image.parts.length;
   const partCodes = new Int32Array(partCount);
   const stringParts: string[] = [];
@@ -1710,17 +1710,6 @@ const decodeCompiledProgramHeader = (
   };
 };
 
-export const decodeCompiledProgramImage = (buf: Uint8Array): CompiledProgramImage | undefined => {
-  const hdr = parseProgramFixedHeader(buf);
-  if (hdr === undefined || buf.byteLength < hdr.totalFileBytes) return undefined;
-  return decodeCompiledProgramHeader(
-    buf,
-    hdr,
-    () => buf.subarray(hdr.bodyOffset, hdr.totalFileBytes),
-    false,
-  );
-};
-
 const MAX_MEMORY_PROGRAMS = 8;
 const memoryPrograms = new Map<string, WeakRef<CompiledProgramImage>>();
 let lastMemoryProgramKey: string | undefined;
@@ -1829,7 +1818,7 @@ export const saveCompiledProgramImage = (key: string, image: CompiledProgramImag
   }
 };
 
-export const encodeCachedFactsImage = (image: CachedFactsImage): Uint8Array => {
+const encodeCachedFactsImage = (image: CachedFactsImage): Uint8Array => {
   const hasShown = image.shownExcept !== null;
   const shownLen = hasShown ? image.shownExcept.length : 0;
   let totalBytes = 40;
@@ -1877,9 +1866,9 @@ const readUint32Slice = (buf: Uint8Array, offset: number, length: number): Uint3
   return new Uint32Array(copy.buffer);
 };
 
-export const decodeCachedFactsImage = (buf: Uint8Array): CachedFactsImage | undefined => {
-  if (buf.byteLength < 40) return undefined;
-  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+const decodeCachedFactsImage = (buffer: Uint8Array): CachedFactsImage | undefined => {
+  if (buffer.byteLength < 40) return undefined;
+  const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
   if (view.getInt32(0, true) !== FACTS_MAGIC) return undefined;
   if (view.getInt32(4, true) !== UNIT_FORMAT_VERSION) return undefined;
   const definitionCount = view.getInt32(8, true);
@@ -1891,20 +1880,20 @@ export const decodeCachedFactsImage = (buf: Uint8Array): CachedFactsImage | unde
   const rowCount = definitionCount * words;
   const expectedMin =
     40 + rowCount * 4 * 2 + definitionCount * 4 * 2 + letCount * 4 + (shownLen > 0 ? shownLen : 0);
-  if (buf.byteLength < expectedMin) return undefined;
+  if (buffer.byteLength < expectedMin) return undefined;
 
   let pos = 40;
-  const local = readUint32Slice(buf, pos, rowCount);
+  const local = readUint32Slice(buffer, pos, rowCount);
   pos += rowCount * 4;
-  const rows = readUint32Slice(buf, pos, rowCount);
+  const rows = readUint32Slice(buffer, pos, rowCount);
   pos += rowCount * 4;
-  const effects = readUint32Slice(buf, pos, definitionCount);
+  const effects = readUint32Slice(buffer, pos, definitionCount);
   pos += definitionCount * 4;
-  const letStarts = readInt32Slice(buf, pos, definitionCount);
+  const letStarts = readInt32Slice(buffer, pos, definitionCount);
   pos += definitionCount * 4;
-  const letEffects = readUint32Slice(buf, pos, letCount);
+  const letEffects = readUint32Slice(buffer, pos, letCount);
   pos += letCount * 4;
-  const shownExcept = shownLen >= 0 ? readUint8Slice(buf, pos, shownLen) : null;
+  const shownExcept = shownLen >= 0 ? readUint8Slice(buffer, pos, shownLen) : null;
   return {
     definitionCount,
     words,

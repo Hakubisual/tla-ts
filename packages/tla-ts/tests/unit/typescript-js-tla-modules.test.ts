@@ -317,6 +317,21 @@ if (self[key] === 1) throw new Error("observed");
     });
   });
 
+  for (const gap of ["", " /* note */ ", " // note\n"]) {
+    it(`loads a literal import with ${JSON.stringify(gap)} before the parenthesis like Node`, async () => {
+      const result = await checkEntry(
+        {
+          "main.mjs": `const dep = await import${gap}("./dep.mjs");
+            if (dep.value !== 42) throw new Error("wrong export");`,
+          "dep.mjs": "export const value = 42;",
+        },
+        "main.mjs",
+      );
+      expect(result.node).toBe(0);
+      expect(result.message).toBeUndefined();
+    });
+  }
+
   describe("runs import() in the jobs that Node's loader takes", () => {
     const getImporting = (imports: string, expected: string) => ({
       "main.js": `import "./static.js";

@@ -153,7 +153,7 @@ const bindConstants = (scope: Scope | undefined, names: string[]) =>
     names.map((name) => getFresh(name, "Constant")),
   );
 
-export const isConstant = (scope: Scope | undefined, expression: Expr): boolean => {
+const isConstant = (scope: Scope | undefined, expression: Expr): boolean => {
   const recurse = (inner: Expr) => isConstant(scope, inner);
   switch (expression.kind) {
     case "Ix": {

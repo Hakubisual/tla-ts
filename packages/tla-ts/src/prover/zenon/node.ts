@@ -384,9 +384,3 @@ export const makeNode = (
   goalness: number,
   branches: Expr[][],
 ): Node => ({ conclusions, rule, priority, goalness, branches });
-
-export const insertAll = (queue: Queue, nodes: Node[]): void => {
-  for (let index = 0; index < nodes.length; index++) {
-    insertNode(queue, nodes[index]);
-  }
-};

@@ -89,27 +89,6 @@ const pushValue = <Key, Value>(table: Map<Key, Value[]>, key: Key, value: Value)
 
 type Head = string | Expr;
 
-export const getHead = (expression: Expr): Head | undefined => {
-  switch (expression.kind) {
-    case "app":
-    case "var":
-      return expression.symbol;
-    case "meta":
-    case "tau":
-      return expression;
-    case "true":
-      return "$true";
-    case "false":
-      return "$false";
-    case "all":
-      return "A.";
-    case "ex":
-      return "E.";
-    default:
-      return undefined;
-  }
-};
-
 // Removing from a one-element list drops the key whatever the element, as Zenon does.
 // Returns 0 if missing/empty, 1 if found without popping, 2 if an element was removed.
 const removeElement = <Key, Value>(table: Map<Key, Value[]>, key: Key, value: Value): number => {

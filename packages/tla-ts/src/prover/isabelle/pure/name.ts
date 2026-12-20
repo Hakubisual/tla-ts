@@ -19,7 +19,7 @@ const isPlainAscii = (text: string): boolean => {
   return true;
 };
 
-export const bumpInit = (text: string) => {
+const bumpInit = (text: string) => {
   if (isPlainAscii(text)) return `${text}a`;
   return isSymbolicEnd(explodeSymbols(text).reverse()) ? `${text}'` : `${text}a`;
 };

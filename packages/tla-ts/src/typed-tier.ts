@@ -10500,10 +10500,6 @@ const compileSpec = (
         _records.size = _r + 3;`
         }
       };`;
-  const workerEmitCode =
-    !hasWorkers || !isFastWorkerEmit
-      ? "undefined"
-      : `(_ctx) => {${buildWorkerEmitBody(false)} return _emit; }`;
   const workerNextCode =
     !hasWorkers || !isFastWorkerEmit
       ? "undefined"
@@ -10661,7 +10657,6 @@ const compileSpec = (
       hash[0] = a;
       hash[1] = b;
     },
-    createFastEmit: ${isHashUsingArena ? "undefined" : `(_ctx) => {${buildFastEmitBody(false)} return _emit; }`},
     createFastNext: ${isHashUsingArena ? "undefined" : `(_ctx) => {${buildFastEmitBody(isScalarEmit)} const emit = _emit; return (state) => { ${unpack(nextCode)} ${nextCode} }; }`},
     decode: (cursor) => {
       d = cursor.data;
@@ -10704,7 +10699,6 @@ const compileSpec = (
     composed: G,
     constraints: [],
     actionConstraints: [],
-    createWorkerEmit: ${workerEmitCode},
     createWorkerNext: ${workerNextCode},
     decode: (cursor) => {
       d = cursor.data;
@@ -10749,7 +10743,6 @@ const compileSpec = (
       hash[0] = a;
       hash[1] = b;
     },
-    createWorkerEmit: ${workerEmitCode},
     createWorkerNext: ${workerNextCode},
     decode: (cursor) => {
       d = cursor.data;
@@ -11517,10 +11510,9 @@ const search = (
       });
     }
   };
-  const fastEmitCtx =
-    useFastSuccessor &&
-    (compiled.createFastNext !== undefined || compiled.createFastEmit !== undefined)
-      ? {
+  const fastNext =
+    useFastSuccessor && compiled.createFastNext !== undefined
+      ? compiled.createFastNext({
           table,
           keys,
           statistics,
@@ -11529,17 +11521,9 @@ const search = (
           expanding,
           violations,
           growTable,
-        }
+        })
       : undefined;
-  const fastNext =
-    fastEmitCtx !== undefined && compiled.createFastNext !== undefined
-      ? compiled.createFastNext(fastEmitCtx)
-      : undefined;
-  const stepEmit = useFastSuccessor
-    ? fastNext === undefined && fastEmitCtx !== undefined && compiled.createFastEmit !== undefined
-      ? compiled.createFastEmit(fastEmitCtx)
-      : fastOnSuccessor
-    : onSuccessor;
+  const stepEmit = useFastSuccessor ? fastOnSuccessor : onSuccessor;
   const isPlainState = (plain: Plain[], values: Value[]) =>
     values.every((value, variable) =>
       isSame(toPlain(value, program.variableTypes[variable], program.plains), plain[variable]),

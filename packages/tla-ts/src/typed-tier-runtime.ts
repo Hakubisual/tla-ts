@@ -135,11 +135,7 @@ export interface CompiledSpec {
   actionConstraints: ((state: Plain[], next: Plain[]) => boolean)[];
   encode: (state: Plain[], arena: Arena) => void;
   hash: (state: Plain[], arena: Arena, hash: Int32Array) => void;
-  createFastEmit?: (context: FastEmitContext) => (successor: Plain[], isUnchanged: boolean) => void;
   createFastNext?: (context: FastEmitContext) => (state: Plain[]) => void;
-  createWorkerEmit?: (
-    context: WorkerEmitContext,
-  ) => (successor: Plain[], isUnchanged: boolean) => void;
   createWorkerNext?: (context: WorkerEmitContext) => (state: Plain[]) => void;
   decode: (cursor: Cursor) => Plain[];
   writeKey: (state: Plain[], arena: Arena) => void;
@@ -1826,15 +1822,6 @@ export const createChunkExpander = (worker: TypedWorkerProgram) => {
     createWorkerNext !== undefined
       ? createWorkerNext(workerCtx)
       : undefined;
-  const createWorkerEmit = compiled.createWorkerEmit;
-  const fastWorkerEmit =
-    fastWorkerNext === undefined &&
-    worker.isEncoded &&
-    !hasModelConstraints &&
-    !hasActionProperties &&
-    createWorkerEmit !== undefined
-      ? createWorkerEmit(workerCtx)
-      : undefined;
   let holdsActionProperties: ((next: Plain[]) => boolean) | undefined;
   const isSent = (low: number, high: number) => {
     if (low === 0 && high === 0) {
@@ -1920,7 +1907,6 @@ export const createChunkExpander = (worker: TypedWorkerProgram) => {
     rec[r + 2] = hash[1];
     records.size = r + 3;
   };
-  const stepEmit = fastWorkerEmit ?? emit;
   const expand = (chunk: TypedChunk): TypedChunkResult => {
     records.data = chunk.recycledRecords ?? new Int32Array(new SharedArrayBuffer(1 << 17));
     records.size = 0;
@@ -1947,7 +1933,7 @@ export const createChunkExpander = (worker: TypedWorkerProgram) => {
         records.data[head + 1] = words[1];
         records.size = head + 4;
         if (fastWorkerNext !== undefined) fastWorkerNext(state);
-        else compiled.next(state, stepEmit);
+        else compiled.next(state, emit);
         if (workerCtx.successors === 0 && worker.isDeadlockChecked) workerCtx.isFailed = true;
         records.data[head + 2] = compiled.composed[0] + workerCtx.successors;
         records.data[head + 3] = (records.size - head - 4) / 3;

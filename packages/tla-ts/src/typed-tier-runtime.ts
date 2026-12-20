@@ -941,8 +941,7 @@ export class RecPool {
   }
 
   subsetMasks(mask: number): number[] {
-    const bits = this.bitIds(mask);
-    return getSelections(bits.length).map((selection) => getSubsetMask(bits, selection));
+    return getSubsets(this.bitIds(mask), getSubsetMask);
   }
 }
 
@@ -1022,20 +1021,27 @@ const getNextSelection = (selection: number, all: number) => {
   return ~((((ripple ^ rest) >>> 2) / lowest) | ripple) & all;
 };
 
-const getSelections = (count: number) => {
+const getSubsets = <Item, Subset>(
+  base: Item[],
+  getSubset: (items: Item[], selection: number) => Subset,
+) => {
+  const count = base.length;
   if (count > MAXIMUM_SUBSET_BASE || 2 ** count > activeGetMaximumSetSize()) throw DEOPT;
   const all = (1 << count) - 1;
-  const selections = [0];
+  const subsets: Subset[] = [];
+  subsets.length = 2 ** count;
+  subsets[0] = getSubset(base, 0);
+  let index = 1;
   for (let size = 1; size <= count; size++) {
     const last = (1 << size) - 1;
     let selection = last << (count - size);
-    selections.push(selection);
+    subsets[index++] = getSubset(base, selection);
     while (selection !== last) {
       selection = getNextSelection(selection, all);
-      selections.push(selection);
+      subsets[index++] = getSubset(base, selection);
     }
   }
-  return selections;
+  return subsets;
 };
 
 const getSubsetOf = (base: Plain[], selection: number) => {
@@ -1258,8 +1264,7 @@ export const HELPERS = {
     return copy;
   },
   EMPTY: Object.freeze([]),
-  subsets: (base: Plain[]) =>
-    getSelections(base.length).map((selection) => getSubsetOf(base, selection)),
+  subsets: (base: Plain[]) => getSubsets(base, getSubsetOf),
   subsetOf: getSubsetOf,
   subsetMask: getSubsetMask,
   nextSelection: getNextSelection,
@@ -1358,10 +1363,7 @@ export const HELPERS = {
     }
     return sorted;
   },
-  subsetMasks: (mask: number) => {
-    const bits = getBits(mask);
-    return getSelections(bits.length).map((selection) => getSubsetMask(bits, selection));
-  },
+  subsetMasks: (mask: number) => getSubsets(getBits(mask), getSubsetMask),
   rankMask: (ranks: Int32Array, mask: number) => {
     let out = 0;
     for (let rest = mask; rest !== 0; rest &= rest - 1) {
@@ -1381,10 +1383,8 @@ export const HELPERS = {
     if (left === right) return 0;
     return HELPERS.compareMasks(HELPERS.rankMask(ranks, left), HELPERS.rankMask(ranks, right));
   },
-  subsetStrMasks: (ranks: Int32Array, order: Int32Array, mask: number) => {
-    const bits = HELPERS.strBits(ranks, order, mask);
-    return getSelections(bits.length).map((selection) => getSubsetMask(bits, selection));
-  },
+  subsetStrMasks: (ranks: Int32Array, order: Int32Array, mask: number) =>
+    getSubsets(HELPERS.strBits(ranks, order, mask), getSubsetMask),
   allInMask: (items: number[], mask: number) => {
     for (let index = 0; index < items.length; index++) {
       const item = items[index];

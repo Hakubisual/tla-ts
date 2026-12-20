@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { fileSystem } from "../../src/file-system";
+import { check, compile } from "../../src/index";
 import { getRunProgram, getRunSourceFile, shareParsedFiles } from "../../src/typescript/program";
 import { compileToJsTla } from "../../src/typescript/spec/compile";
 import { compileModelToJsTla } from "../../src/typescript/spec/model";
@@ -33,7 +34,7 @@ describe("a check of a program in a tsconfig.json project", () => {
       const library = join(entry.directory, "library.ts");
       const text = fileSystem.readFileSync(library, "utf8");
       const isGrouped = scope === "group";
-      const compile = () =>
+      const compileGroup = () =>
         shareParsedFiles(async (releaseParsedFiles) => {
           const firstImport = getRunProgram(entry.path)?.getSourceFile(library);
           expect(firstImport).toBeDefined();
@@ -46,7 +47,7 @@ describe("a check of a program in a tsconfig.json project", () => {
           expect(nextImport === firstImport).toBe(isGrouped);
           return model;
         });
-      const model = await (isGrouped ? shareParsedFiles(compile) : compile());
+      const model = await (isGrouped ? shareParsedFiles(compileGroup) : compileGroup());
       expect(getRunSourceFile(library, text)).toBeUndefined();
       expect(model.isScript).toBe(false);
       if (!model.isScript) {
@@ -73,6 +74,57 @@ describe("a check of a program in a tsconfig.json project", () => {
         : "Error: Invariant isTotal is violated by the initial state:",
     );
   });
+
+  it.each([false, true])(
+    "reports the type mismatch when a package adds dep.js (prior load: %s)",
+    (hasPriorLoad) => {
+      const directory = copyFixtures("passing");
+      const library = join(directory, "node_modules", "local");
+      fileSystem.mkdirSync(library, { recursive: true });
+      fileSystem.writeFileSync(join(library, "package.json"), '{"type":"module"}');
+      fileSystem.writeFileSync(join(library, "index.ts"), 'export { value } from "./dep.js";');
+      fileSystem.writeFileSync(join(library, "dep.ts"), "export const value = 1;");
+      const compileProject = (project: string) => {
+        const root = join(directory, project);
+        fileSystem.mkdirSync(root);
+        fileSystem.writeFileSync(join(root, "tsconfig.json"), "{}");
+        const path = join(root, "main.ts");
+        const source = 'import { value } from "../node_modules/local/index.ts"; export { value };';
+        fileSystem.writeFileSync(path, source);
+        return compileToJsTla(source, path, runtime, { isModule: true });
+      };
+      if (hasPriorLoad) compileProject("first");
+      fileSystem.writeFileSync(join(library, "dep.js"), "export const value = 2;");
+      expect(() => compileProject("second")).toThrow(
+        "Node loads from another file than TypeScript reads",
+      );
+    },
+  );
+
+  it.each(["fresh", "same", "other"])(
+    "checks actions against dep.ts instead of dep.d.ts in memory (%s entry)",
+    async (entry) => {
+      const directory = `node_modules/${entry}`;
+      const source = `import type { N } from "./${directory}/index.ts";
+        let x = 0;
+        export const choose = (n: N) => { x = n; };
+        export const bounded = () => x <= 1;`;
+      const files = new Map([
+        [`${directory}/index.ts`, 'export type { N } from "./dep.js";'],
+        [`${directory}/dep.d.ts`, "export type N = 1;"],
+      ]);
+      if (entry !== "fresh") {
+        const fileName = entry === "same" ? "/main.ts" : "/first.ts";
+        const first = await compile({ source, fileName, files: new Map(files) });
+        expect((await check(first)).status).toBe("success");
+      }
+      files.set(`${directory}/dep.ts`, "export type N = 2;");
+      const result = await check(await compile({ source, fileName: "/main.ts", files }));
+      expect(result.status).toBe("invariant-violation");
+      expect(result.violation?.name).toBe("bounded");
+      expect(result.violation?.trace.at(-1)?.label?.split(" ")[0]).toBe("choose(2)");
+    },
+  );
 
   it("lists the project's files once for all of the program's files", () => {
     const names = ["one", "two", "three"];

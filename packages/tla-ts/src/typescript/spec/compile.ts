@@ -4126,11 +4126,6 @@ const getCachedStubLiteral = (
   }
   return literal;
 };
-const MAX_NODE_MODULES_REL_RESOLVE_CACHE = 4096;
-const nodeModulesRelResolveCache = new Map<
-  string,
-  { readonly file: string; readonly realFile: string }
->();
 
 const loadFiles = (
   source: string,
@@ -4281,24 +4276,6 @@ const loadFiles = (
       isCallExpression(literal.parent) &&
       isIdentifier(literal.parent.expression) &&
       literal.parent.expression.text === "require";
-    const sfFileName = literal.getSourceFile().fileName;
-    const specText = literal.text;
-    const isFastNmRel =
-      !isReq &&
-      (sfFileName.includes("/node_modules/") || sfFileName.startsWith("node_modules/")) &&
-      (specText.startsWith("./") || specText.startsWith("../")) &&
-      /\.(?:[cm]?[jt]sx?|json)$/.test(specText);
-    const fastKey = isFastNmRel ? `${sfFileName}\0${specText}` : undefined;
-    if (fastKey !== undefined) {
-      const hit = nodeModulesRelResolveCache.get(fastKey);
-      if (
-        hit !== undefined &&
-        system.fileExists(hit.file) &&
-        getRealPath(hit.file) === hit.realFile
-      ) {
-        return hit.file;
-      }
-    }
     const resolved = resolveModule(literal, isReq);
     if (resolved.file === undefined) return undefined;
     if (!resolved.isCheckedFile) {
@@ -4309,16 +4286,6 @@ const loadFiles = (
           literal,
         );
       }
-    }
-    if (fastKey !== undefined) {
-      if (nodeModulesRelResolveCache.size >= MAX_NODE_MODULES_REL_RESOLVE_CACHE) {
-        const oldest = nodeModulesRelResolveCache.keys().next().value;
-        if (oldest !== undefined) nodeModulesRelResolveCache.delete(oldest);
-      }
-      nodeModulesRelResolveCache.set(fastKey, {
-        file: resolved.file,
-        realFile: getRealPath(resolved.file),
-      });
     }
     return resolved.file;
   };

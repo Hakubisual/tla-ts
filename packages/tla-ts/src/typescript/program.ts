@@ -1886,22 +1886,6 @@ let runFiles: Map<string, ts.SourceFile> | undefined;
 
 let runProjects: Map<string, RunProject> | undefined;
 
-interface ReusableProgram {
-  readonly optionsKey: string;
-  readonly library: Library;
-  readonly isHost: boolean;
-  readonly program: ts.Program;
-  readonly pkgJsons: ReadonlyMap<string, string | undefined>;
-  readonly resolutionCache: ts.ModuleResolutionCache;
-  readonly nodeModulesResolutions: ReadonlyMap<
-    ts.SourceFile,
-    readonly ts.ResolvedModuleWithFailedLookupLocations[]
-  >;
-}
-
-let lastReusableProgram: ReusableProgram | undefined;
-const sourceFileJsDocModes = new WeakMap<ts.SourceFile, ts.JSDocParsingMode>();
-
 interface RunProject {
   program: ts.Program;
 }
@@ -2034,97 +2018,16 @@ const createRootsProgram = (
         getCurrentDirectory: system.getCurrentDirectory,
       };
   const optionsKey = JSON.stringify(options);
-  const reusedEntry =
-    !system.isHost &&
-    project?.projectReferences === undefined &&
-    lastReusableProgram !== undefined &&
-    lastReusableProgram.optionsKey === optionsKey &&
-    lastReusableProgram.library === library &&
-    lastReusableProgram.isHost === system.isHost
-      ? lastReusableProgram
-      : undefined;
-  const reusedOldProgram = reusedEntry?.program;
-  let canReuseNodeModulesResolutions = false;
-  if (reusedEntry !== undefined && reusedEntry.nodeModulesResolutions.size > 0) {
-    canReuseNodeModulesResolutions = true;
-    for (const [pkgPath, prevText] of reusedEntry.pkgJsons) {
-      if (host.readFile(pkgPath) !== prevText) {
-        canReuseNodeModulesResolutions = false;
-        break;
-      }
-    }
-  }
-  const trackedPkgJsons = !system.isHost ? new Map<string, string | undefined>() : undefined;
-  const trackedNodeModulesResolutions = !system.isHost
-    ? new Map<ts.SourceFile, readonly ts.ResolvedModuleWithFailedLookupLocations[]>()
-    : undefined;
-  const trackedHost: ts.CompilerHost =
-    trackedPkgJsons === undefined
-      ? host
-      : {
-          ...host,
-          readFile: (fileName) => {
-            const content = host.readFile(fileName);
-            if (fileName.endsWith("/package.json") && !trackedPkgJsons.has(fileName)) {
-              trackedPkgJsons.set(fileName, content);
-            }
-            return content;
-          },
-        };
   const rootNames = new Map(roots.map((root) => [system.resolvePath(root), root]));
-  const getExpectedJsDocMode = (languageVersion: ts.ScriptTarget | ts.CreateSourceFileOptions) =>
-    typeof languageVersion === "object"
-      ? (languageVersion.jsDocParsingMode ?? ts.JSDocParsingMode.ParseForTypeInfo)
-      : ts.JSDocParsingMode.ParseForTypeInfo;
-  const tryReuseOldFile = (
-    fileName: string,
-    text: string,
-    languageVersion: ts.ScriptTarget | ts.CreateSourceFileOptions,
-  ) => {
-    if (reusedOldProgram === undefined || isJavaScriptFile(fileName)) return undefined;
-    const oldFile = reusedOldProgram.getSourceFile(fileName);
-    if (oldFile === undefined || oldFile.text !== text) return undefined;
-    const targetVersion =
-      typeof languageVersion === "object" ? languageVersion.languageVersion : languageVersion;
-    const expectedJsDocMode = getExpectedJsDocMode(languageVersion);
-    if (
-      oldFile.languageVersion !== targetVersion ||
-      sourceFileJsDocModes.get(oldFile) !== expectedJsDocMode
-    ) {
-      return undefined;
-    }
-    return oldFile;
-  };
-  const rememberJsDocMode = (
-    file: ts.SourceFile | undefined,
-    languageVersion: ts.ScriptTarget | ts.CreateSourceFileOptions,
-  ) => {
-    if (file !== undefined) sourceFileJsDocModes.set(file, getExpectedJsDocMode(languageVersion));
-    return file;
-  };
   const getSourceFile = (
     fileName: string,
     languageVersion: ts.ScriptTarget | ts.CreateSourceFileOptions,
   ) => {
     if (fileName === JSON_DECLARATIONS.path) {
-      const reused = tryReuseOldFile(fileName, JSON_DECLARATIONS.text, languageVersion);
-      return (
-        reused ??
-        rememberJsDocMode(
-          ts.createSourceFile(fileName, JSON_DECLARATIONS.text, languageVersion),
-          languageVersion,
-        )
-      );
+      return ts.createSourceFile(fileName, JSON_DECLARATIONS.text, languageVersion);
     }
     if (fileName === source?.path) {
-      const reused = tryReuseOldFile(fileName, source.text, languageVersion);
-      return (
-        reused ??
-        rememberJsDocMode(
-          createFile(fileName, source.text, languageVersion, system),
-          languageVersion,
-        )
-      );
+      return createFile(fileName, source.text, languageVersion, system);
     }
     const declared = library.files.get(fileName);
     if (declared !== undefined) return declared;
@@ -2134,31 +2037,16 @@ const createRootsProgram = (
       return file;
     }
     if (/\.d\.(?:[^/]*\.)?[cm]?ts$/.test(fileName)) {
-      const text = host.readFile(fileName);
-      if (text !== undefined) {
-        const reused = tryReuseOldFile(fileName, text, LIBRARY_PARSE_OPTIONS);
-        if (reused !== undefined) return reused;
-      }
-      return rememberJsDocMode(
-        host.getSourceFile(fileName, LIBRARY_PARSE_OPTIONS),
-        LIBRARY_PARSE_OPTIONS,
-      );
+      return host.getSourceFile(fileName, LIBRARY_PARSE_OPTIONS);
     }
     const text = host.readFile(fileName);
     if (text === undefined) return undefined;
-    const reused = tryReuseOldFile(fileName, text, languageVersion);
-    return (
-      reused ??
-      rememberJsDocMode(createFile(fileName, text, languageVersion, system), languageVersion)
-    );
+    return createFile(fileName, text, languageVersion, system);
   };
   const resolutionCache = ts.createModuleResolutionCache(
     system.getCurrentDirectory(),
     (fileName) => fileName,
     options,
-    canReuseNodeModulesResolutions && reusedEntry !== undefined
-      ? reusedEntry.resolutionCache.getPackageJsonInfoCache()
-      : undefined,
   );
   const programHost: ts.CompilerHost & SourceRedirectingHost = {
     ...host,
@@ -2184,8 +2072,7 @@ const createRootsProgram = (
       return getSourceFile(fileName, languageVersion);
     },
     fileExists: (fileName) => fileName === source?.path || host.fileExists(fileName),
-    readFile: (fileName) =>
-      fileName === source?.path ? source.text : trackedHost.readFile(fileName),
+    readFile: (fileName) => (fileName === source?.path ? source.text : host.readFile(fileName)),
     resolveModuleNameLiterals:
       libraries === undefined || !system.isHost
         ? (
@@ -2195,34 +2082,13 @@ const createRootsProgram = (
             resolutionOptions,
             containingSourceFile,
           ) => {
-            if (
-              canReuseNodeModulesResolutions &&
-              containingFile.includes("/node_modules/") &&
-              reusedEntry !== undefined
-            ) {
-              const cachedRes = reusedEntry.nodeModulesResolutions.get(containingSourceFile);
-              if (cachedRes !== undefined && cachedRes.length === literals.length) {
-                let valid = true;
-                for (let i = 0; i < cachedRes.length; i++) {
-                  const rm = cachedRes[i].resolvedModule;
-                  if (rm !== undefined && !host.fileExists(rm.resolvedFileName)) {
-                    valid = false;
-                    break;
-                  }
-                }
-                if (valid) {
-                  trackedNodeModulesResolutions?.set(containingSourceFile, cachedRes);
-                  return cachedRes as ts.ResolvedModuleWithFailedLookupLocations[];
-                }
-              }
-            }
-            const resolvedList = literals.map((literal) => {
+            return literals.map((literal) => {
               const found = resolveLiteral(
                 literal,
                 containingFile,
                 containingSourceFile,
                 resolutionOptions,
-                trackedHost,
+                host,
                 redirectedReference,
                 system,
                 resolutionCache,
@@ -2236,13 +2102,6 @@ const createRootsProgram = (
                 ? found
                 : { ...found, resolvedModule: { ...module, resolvedFileName: root } };
             });
-            if (
-              trackedNodeModulesResolutions !== undefined &&
-              containingFile.includes("/node_modules/")
-            ) {
-              trackedNodeModulesResolutions.set(containingSourceFile, resolvedList);
-            }
-            return resolvedList;
           }
         : undefined,
   };
@@ -2251,7 +2110,7 @@ const createRootsProgram = (
     jsx: ts.JsxEmit.Preserve,
     jsxImportSource: undefined,
   };
-  let oldProgram: ts.Program | undefined = reusedOldProgram;
+  let oldProgram: ts.Program | undefined;
   if (
     libraries === undefined &&
     roots.length === 1 &&
@@ -2262,7 +2121,6 @@ const createRootsProgram = (
       options: { ...programOptions, types: [] },
       projectReferences: project?.projectReferences,
       host: programHost,
-      oldProgram,
     });
     const rootFile = withoutTypes.getSourceFile(roots[0]);
     if (
@@ -2270,56 +2128,17 @@ const createRootsProgram = (
       (isResolvedWithoutTypes(withoutTypes, rootFile) ||
         withoutTypes.getSemanticDiagnostics(rootFile).length === 0)
     ) {
-      if (!system.isHost && project?.projectReferences === undefined) {
-        const mergedPkgJsons = new Map<string, string | undefined>(
-          canReuseNodeModulesResolutions && reusedEntry !== undefined
-            ? reusedEntry.pkgJsons
-            : undefined,
-        );
-        if (trackedPkgJsons !== undefined) {
-          for (const [k, v] of trackedPkgJsons) mergedPkgJsons.set(k, v);
-        }
-        lastReusableProgram = {
-          optionsKey,
-          library,
-          isHost: system.isHost,
-          program: withoutTypes,
-          pkgJsons: mergedPkgJsons,
-          resolutionCache,
-          nodeModulesResolutions: trackedNodeModulesResolutions ?? new Map(),
-        };
-      }
       return withoutTypes;
     }
     oldProgram = withoutTypes;
   }
-  const created = ts.createProgram({
+  return ts.createProgram({
     rootNames: [...roots, JSON_DECLARATIONS.path],
     options: programOptions,
     projectReferences: project?.projectReferences,
     host: programHost,
     oldProgram,
   });
-  if (!system.isHost && project?.projectReferences === undefined) {
-    const mergedPkgJsons = new Map<string, string | undefined>(
-      canReuseNodeModulesResolutions && reusedEntry !== undefined
-        ? reusedEntry.pkgJsons
-        : undefined,
-    );
-    if (trackedPkgJsons !== undefined) {
-      for (const [k, v] of trackedPkgJsons) mergedPkgJsons.set(k, v);
-    }
-    lastReusableProgram = {
-      optionsKey,
-      library,
-      isHost: system.isHost,
-      program: created,
-      pkgJsons: mergedPkgJsons,
-      resolutionCache,
-      nodeModulesResolutions: trackedNodeModulesResolutions ?? new Map(),
-    };
-  }
-  return created;
 };
 
 export const getRunProgram = (fileName: string) => {

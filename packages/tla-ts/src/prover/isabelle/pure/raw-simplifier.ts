@@ -69,13 +69,6 @@ export const SIMP_DEPTH_LIMIT = 40;
 
 export const congKey = (name: CongName) => `${name.isConst ? "1" : "0"}${name.name}`;
 
-export const congName = (term: Term): CongName | undefined =>
-  term.kind === "Const"
-    ? { isConst: true, name: term.name }
-    : term.kind === "Free"
-      ? { isConst: false, name: term.name }
-      : undefined;
-
 export const varsOf = (term: Term): Var[] => {
   const vars: Var[] = [];
   foldVars(
@@ -316,7 +309,7 @@ export const prepareRrule = (raw: RawRrule): PreparedRrule => {
 export const insertPreparedRruleNet = (prepared: PreparedRrule, rules: Net<Rrule>): Net<Rrule> =>
   insertNet(eqRrule, prepared.keys, prepared.rrule, rules) ?? rules;
 
-export const insertRrule = (raw: RawRrule, simpset: Simpset): Simpset => {
+const insertRrule = (raw: RawRrule, simpset: Simpset): Simpset => {
   const rrule = mkRrule2(raw.thm, raw.lhs, raw.elhs, raw.perm);
   const rules = insertNet(eqRrule, keyOfTerm(rrule.elhs), rrule, simpset.rules);
   return rules === undefined ? simpset : { ...simpset, rules };

@@ -2302,6 +2302,34 @@ export const compactCode = (
     renameIds,
     lengthUpperBound: -1,
   };
+  const collectReadSpan = (
+    definition: CodeDefinition,
+    code: CodeNode,
+    definitionRenameIds: typeof renameIds,
+  ) => {
+    const readStart = fastCollectCtx.readCount;
+    let words: NamedDefinition;
+    if (collectedList !== undefined) {
+      words = {
+        definition,
+        names: emptyNames,
+        reads: emptyReads,
+        readStart,
+        readEnd: readStart,
+      };
+      fastCollectCtx.currentNames = undefined;
+    } else {
+      words = getStoredWords(store, definition);
+      words.readStart = readStart;
+      words.readEnd = readStart;
+      fastCollectCtx.currentNames = words.names;
+    }
+    fastCollectCtx.epoch++;
+    fastCollectCtx.renameIds = definitionRenameIds;
+    walker.walkCollectFast(code, fastCollectCtx);
+    words.readEnd = fastCollectCtx.readCount;
+    return words;
+  };
   for (let index = 0; index < folded.length; index++) {
     const definition = folded[index];
     if (isDefinitionMerged(definition)) continue;
@@ -2329,53 +2357,12 @@ export const compactCode = (
         fastCollectCtx.textFlags[unitId] |= 1;
       }
     }
-    const readStart = fastCollectCtx.readCount;
-    let words: NamedDefinition;
-    if (collectedList !== undefined) {
-      words = {
-        definition,
-        names: emptyNames,
-        reads: emptyReads,
-        readStart,
-        readEnd: readStart,
-      };
-      fastCollectCtx.currentNames = undefined;
-    } else {
-      words = getStoredWords(store, definition);
-      words.readStart = readStart;
-      words.readEnd = readStart;
-      fastCollectCtx.currentNames = words.names;
-    }
-    fastCollectCtx.epoch++;
-    fastCollectCtx.renameIds = renameIds;
-    walker.walkCollectFast(definition.code, fastCollectCtx);
-    words.readEnd = fastCollectCtx.readCount;
+    const words = collectReadSpan(definition, definition.code, renameIds);
     kept.push(words);
   }
   const unitsDefinitions = unitsNames.getDefinitions((name, code) => {
-    const readStart = fastCollectCtx.readCount;
     const definition: CodeDefinition = { name, arity: 0, code };
-    let words: NamedDefinition;
-    if (collectedList !== undefined) {
-      words = {
-        definition,
-        names: emptyNames,
-        reads: emptyReads,
-        readStart,
-        readEnd: readStart,
-      };
-      fastCollectCtx.currentNames = undefined;
-    } else {
-      words = getStoredWords(store, definition);
-      words.readStart = readStart;
-      words.readEnd = readStart;
-      fastCollectCtx.currentNames = words.names;
-    }
-    fastCollectCtx.epoch++;
-    fastCollectCtx.renameIds = undefined;
-    walker.walkCollectFast(code, fastCollectCtx);
-    words.readEnd = fastCollectCtx.readCount;
-    return words;
+    return collectReadSpan(definition, code, undefined);
   });
   const finalReadBuf = fastCollectCtx.readBuf;
   for (let i = 0; i < unitsDefinitions.length; i++) unitsDefinitions[i].readIdsBuf = finalReadBuf;

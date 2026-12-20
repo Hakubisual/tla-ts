@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { fileSystem } from "../../src/file-system";
+import { check, compile } from "../../src/index";
 import { getRunProgram, getRunSourceFile, shareParsedFiles } from "../../src/typescript/program";
 import { compileToJsTla } from "../../src/typescript/spec/compile";
 import { compileModelToJsTla } from "../../src/typescript/spec/model";
@@ -95,6 +96,31 @@ describe("a check of a program in a tsconfig.json project", () => {
       if (hasPriorLoad) compile("first");
       fileSystem.writeFileSync(join(library, "dep.js"), "export const value = 2;");
       expect(() => compile("second")).toThrow("Node loads from another file than TypeScript reads");
+    },
+  );
+
+  it.each(["fresh", "same", "other"])(
+    "checks actions against dep.ts instead of dep.d.ts in memory (%s entry)",
+    async (entry) => {
+      const directory = `node_modules/${entry}`;
+      const source = `import type { N } from "./${directory}/index.ts";
+        let x = 0;
+        export const choose = (n: N) => { x = n; };
+        export const bounded = () => x <= 1;`;
+      const files = new Map([
+        [`${directory}/index.ts`, 'export type { N } from "./dep.js";'],
+        [`${directory}/dep.d.ts`, "export type N = 1;"],
+      ]);
+      if (entry !== "fresh") {
+        const fileName = entry === "same" ? "/main.ts" : "/first.ts";
+        const first = await compile({ source, fileName, files: new Map(files) });
+        expect((await check(first)).status).toBe("success");
+      }
+      files.set(`${directory}/dep.ts`, "export type N = 2;");
+      const result = await check(await compile({ source, fileName: "/main.ts", files }));
+      expect(result.status).toBe("invariant-violation");
+      expect(result.violation?.name).toBe("bounded");
+      expect(result.violation?.trace.at(-1)?.label?.split(" ")[0]).toBe("choose(2)");
     },
   );
 

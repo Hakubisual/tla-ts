@@ -1,4 +1,5 @@
 import ts from "@typescript/typescript6";
+import { hasPositionInRange } from "./source-position";
 import { isStackOverflow, TlaTypeScriptError } from "../errors";
 import { hasUseStrict, isStrictScope } from "./spec/eval-code";
 import { getV8SyntaxError } from "./v8-syntax/parser";
@@ -312,17 +313,6 @@ const findCallAssignmentPositions = (text: string): number[] => {
     positions.push(match.index);
   }
   return positions;
-};
-
-const hasPositionInRange = (positions: readonly number[], start: number, end: number): boolean => {
-  let low = 0;
-  let high = positions.length;
-  while (low < high) {
-    const mid = (low + high) >>> 1;
-    if (positions[mid] < start) low = mid + 1;
-    else high = mid;
-  }
-  return low < positions.length && positions[low] < end;
 };
 
 export const rejectEarlyErrors = (

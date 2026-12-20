@@ -45,7 +45,7 @@ interface SymbolEntry {
   isLocal: boolean;
 }
 
-export interface SymbolTable {
+interface SymbolTable {
   put: (entry: SymbolEntry) => void;
   inserted: SymbolEntry[];
   ownStart: number;

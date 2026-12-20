@@ -1,4 +1,4 @@
-import { getCompiledProgram } from "../compile";
+import { compiledSpecs } from "../accepted-compiled-spec";
 import { TlaMethodError, TlaProverError, TlaUnsupportedError } from "../errors";
 import {
   getChildren,
@@ -733,7 +733,7 @@ export const proveObligations = async (
 
 /** Proves the theorems of a TLA+ module, or the invariants of the TypeScript program that compile() compiled into the spec it's given. */
 export const prove = async (options: ProveOptions): Promise<ProveResult> => {
-  const program = getCompiledProgram(options);
+  const program = compiledSpecs.getCompiledProgram(options);
   const source =
     program === undefined
       ? options.source

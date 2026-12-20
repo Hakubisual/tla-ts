@@ -11523,7 +11523,6 @@ const search = (
       ? {
           table,
           keys,
-          hasTableIndices,
           statistics,
           expansion,
           level,

@@ -96,7 +96,6 @@ export interface StateTable {
 export interface FastEmitContext {
   table: StateTable;
   keys: Arena;
-  hasTableIndices: boolean;
   statistics: { generated: number; distinct: number; depth: number };
   expansion: { successors: number; newStates: number };
   level: { depth: number; end: number };

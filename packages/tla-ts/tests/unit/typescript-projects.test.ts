@@ -74,6 +74,30 @@ describe("a check of a program in a tsconfig.json project", () => {
     );
   });
 
+  it.each([false, true])(
+    "reports the type mismatch when a package adds dep.js (prior load: %s)",
+    (hasPriorLoad) => {
+      const directory = copyFixtures("passing");
+      const library = join(directory, "node_modules", "local");
+      fileSystem.mkdirSync(library, { recursive: true });
+      fileSystem.writeFileSync(join(library, "package.json"), '{"type":"module"}');
+      fileSystem.writeFileSync(join(library, "index.ts"), 'export { value } from "./dep.js";');
+      fileSystem.writeFileSync(join(library, "dep.ts"), "export const value = 1;");
+      const compile = (project: string) => {
+        const root = join(directory, project);
+        fileSystem.mkdirSync(root);
+        fileSystem.writeFileSync(join(root, "tsconfig.json"), "{}");
+        const path = join(root, "main.ts");
+        const source = 'import { value } from "../node_modules/local/index.ts"; export { value };';
+        fileSystem.writeFileSync(path, source);
+        return compileToJsTla(source, path, runtime, { isModule: true });
+      };
+      if (hasPriorLoad) compile("first");
+      fileSystem.writeFileSync(join(library, "dep.js"), "export const value = 2;");
+      expect(() => compile("second")).toThrow("Node loads from another file than TypeScript reads");
+    },
+  );
+
   it("lists the project's files once for all of the program's files", () => {
     const names = ["one", "two", "three"];
     const source = `${names.map((name) => `import { ${name} } from "./${name}.ts";`).join("\n")}\nexport const total = ${names.join(" + ")};\n`;

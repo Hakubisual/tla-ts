@@ -1,4 +1,5 @@
 import ts from "@typescript/typescript6";
+import { hasPositionInRange } from "../source-position";
 import { TlaInvariantError } from "../../errors";
 import { applyFunction, getNormalizedSetElements, type Value } from "../../values";
 import type { CodeDefinition } from "./code-tree";
@@ -49,17 +50,6 @@ const findMatchPositions = (regex: RegExp, text: string): number[] => {
     positions.push(match.index);
   }
   return positions;
-};
-
-const hasPositionInRange = (positions: readonly number[], start: number, end: number): boolean => {
-  let low = 0;
-  let high = positions.length;
-  while (low < high) {
-    const mid = (low + high) >>> 1;
-    if (positions[mid] < start) low = mid + 1;
-    else high = mid;
-  }
-  return low < positions.length && positions[low] < end;
 };
 
 export interface EvalKey {

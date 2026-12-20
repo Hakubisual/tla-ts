@@ -9619,11 +9619,7 @@ export const createNativePorts = (program: Program): NativePorts => {
           source: boolean;
         };
 
-    const resolveExport = (
-      m: number,
-      nameKey: string,
-      visited: Set<string>,
-    ): ResolveOutcome => {
+    const resolveExport = (m: number, nameKey: string, visited: Set<string>): ResolveOutcome => {
       const pairKey = `${m}\0${nameKey}`;
       if (visited.has(pairKey)) return { kind: "null" };
       visited.add(pairKey);

@@ -3379,9 +3379,10 @@ const collectSpecifierEntries = (
 const getSpecifiers = (
   sourceFile: ts.SourceFile,
   kind: ProgramFile["kind"],
-  isSkipped = (_call: ts.CallExpression) => false,
+  isSkipped?: (call: ts.CallExpression) => boolean,
 ) => {
   const collected = collectSpecifierEntries(sourceFile, kind);
+  if (isSkipped === undefined) return collected.map;
   const specifiers = new Map<string, ts.StringLiteralLike>();
   const entries = collected.entries;
   for (let index = 0; index < entries.length; index++) {

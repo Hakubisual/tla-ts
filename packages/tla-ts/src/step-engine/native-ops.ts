@@ -9621,7 +9621,6 @@ export const createNativePorts = (program: Program): NativePorts => {
 
     const resolveExport = (
       m: number,
-      nameVal: Value,
       nameKey: string,
       visited: Set<string>,
     ): ResolveOutcome => {
@@ -9667,24 +9666,24 @@ export const createNativePorts = (program: Program): NativePorts => {
             source: true,
           };
         }
-        return resolveExport(targetM, indirect.importName, indirect.importNameKey, visited);
+        return resolveExport(targetM, indirect.importNameKey, visited);
       }
       if (nameKey === "default") return { kind: "null" };
       let starRes: ResolveOutcome = { kind: "null" };
       for (let i = 0; i < mod.starRequests.length; i++) {
         const targetM = mod.loadedByReqKey.get(getRequestKey(mod.starRequests[i]));
         if (targetM === undefined) throw new TlaStepEngineFallback("missing star module");
-        const r = resolveExport(targetM, nameVal, nameKey, visited);
-        if (r.kind === "ambiguous") return r;
-        if (r.kind === "null") continue;
+        const result = resolveExport(targetM, nameKey, visited);
+        if (result.kind === "ambiguous") return result;
+        if (result.kind === "null") continue;
         if (starRes.kind === "null") {
-          starRes = r;
+          starRes = result;
         } else if (
-          starRes.module !== r.module ||
-          starRes.nameKey !== r.nameKey ||
-          starRes.namespace !== r.namespace ||
-          starRes.deferred !== r.deferred ||
-          starRes.source !== r.source
+          starRes.module !== result.module ||
+          starRes.nameKey !== result.nameKey ||
+          starRes.namespace !== result.namespace ||
+          starRes.deferred !== result.deferred ||
+          starRes.source !== result.source
         ) {
           return { kind: "ambiguous" };
         }
@@ -9737,7 +9736,7 @@ export const createNativePorts = (program: Program): NativePorts => {
       for (let i = 0; i < allNames.length; i++) {
         const nv = allNames[i];
         const nk = unitsToString(nv);
-        if (resolveExport(m, nv, nk, new Set()).kind === "binding") {
+        if (resolveExport(m, nk, new Set()).kind === "binding") {
           pairs.push({ key: nk, value: nv });
         }
       }
@@ -9779,7 +9778,7 @@ export const createNativePorts = (program: Program): NativePorts => {
       const indList = getList(mod.indirectExports);
       for (let i = 0; i < indList.length; i++) {
         const en = getFieldOf(indList[i], RM_FIELDS.exportName);
-        if (resolveExport(rootM, en, unitsToString(en), new Set()).kind !== "binding") {
+        if (resolveExport(rootM, unitsToString(en), new Set()).kind !== "binding") {
           throw new TlaStepEngineFallback("unresolvable indirect export");
         }
       }
@@ -9796,8 +9795,8 @@ export const createNativePorts = (program: Program): NativePorts => {
             getRequestKey(getFieldOf(imp, RM_FIELDS.request)),
           )!;
           const impName = getFieldOf(imp, RM_FIELDS.importName);
-          const res = resolveExport(targetM, impName, unitsToString(impName), new Set());
-          if (res.kind !== "binding" || res.source || res.deferred) {
+          const result = resolveExport(targetM, unitsToString(impName), new Set());
+          if (result.kind !== "binding" || result.source || result.deferred) {
             throw new TlaStepEngineFallback("unresolvable or special import");
           }
         }
@@ -10059,7 +10058,7 @@ export const createNativePorts = (program: Program): NativePorts => {
       const indList = getList(mod.indirectExports);
       for (let i = 0; i < indList.length; i++) {
         const en = getFieldOf(indList[i], RM_FIELDS.exportName);
-        if (resolveExport(m, en, unitsToString(en), new Set()).kind !== "binding") {
+        if (resolveExport(m, unitsToString(en), new Set()).kind !== "binding") {
           throw new TlaStepEngineFallback("unresolvable indirect export");
         }
       }
@@ -10087,15 +10086,15 @@ export const createNativePorts = (program: Program): NativePorts => {
           h.setBinding(envId, localName, new NBinding(nsObj, false, true, true, false));
         } else {
           const impName = getFieldOf(imp, RM_FIELDS.importName);
-          const res = resolveExport(targetM, impName, unitsToString(impName), new Set());
-          if (res.kind !== "binding" || res.source || res.deferred) {
+          const result = resolveExport(targetM, unitsToString(impName), new Set());
+          if (result.kind !== "binding" || result.source || result.deferred) {
             throw new TlaStepEngineFallback("unresolvable or special import");
           }
-          if (res.namespace) {
-            const nsObj = getOrCreateNamespace(res.module);
+          if (result.namespace) {
+            const nsObj = getOrCreateNamespace(result.module);
             h.setBinding(envId, localName, new NBinding(nsObj, false, true, true, false));
           } else {
-            const target = RM_SHAPES.importTarget([res.module, res.name, "import"]);
+            const target = RM_SHAPES.importTarget([result.module, result.name, "import"]);
             h.setBinding(envId, localName, new NBinding(target, false, true, true, false));
           }
         }

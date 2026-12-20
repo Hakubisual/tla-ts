@@ -11,7 +11,7 @@ const makeClient = () => {
       packets.push(data.length);
       if (packets.length > 64) throw new Error("no progress");
     },
-    channelExtData: (id, data, type) => {
+    channelExtData: (id, data) => {
       packets.push(data.length);
       if (packets.length > 64) throw new Error("no progress");
     },

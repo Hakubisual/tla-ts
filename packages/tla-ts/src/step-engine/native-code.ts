@@ -148,7 +148,7 @@ const isTla = (slot: Slot): slot is Value =>
     ? slot !== null && "kind" in slot
     : typeof slot === "string" || typeof slot === "number" || typeof slot === "boolean";
 
-export const toValue = (slot: Slot): Value => {
+const toValue = (slot: Slot): Value => {
   if (!isTla(slot)) throw new TlaStepEngineFallback("a TLA+ value of another rep");
   return slot;
 };

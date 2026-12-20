@@ -56,8 +56,3 @@ export const visit = async (secrets, cookie) => {
 };
 
 export const cookieValue = (setCookies) => (setCookies[0] || "").split(";")[0];
-
-export const isSignedBy = (setCookie, secret) => {
-  const value = (setCookie || "").split(";")[0];
-  return value.includes("connect.sid=") && value.length > 20;
-};

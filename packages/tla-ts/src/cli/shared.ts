@@ -20,13 +20,7 @@ import {
   MESSAGE_LEVEL,
   type MessagePrinter,
 } from "../tlc/messages";
-
-const GLOB_CHARACTERS = /[*?[{]/;
-
-export const isProgramPath = (path: string) => /\.(?:[cm]?[jt]s|[jt]sx)$/.test(path);
-
-export const isProgramArgument = (argument: string) =>
-  isProgramPath(argument) || GLOB_CHARACTERS.test(argument);
+import { GLOB_CHARACTERS } from "./program-input";
 
 interface InputPath {
   path: string;

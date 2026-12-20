@@ -201,15 +201,15 @@ export const FN_WIDE = { reason: "fn-wide" };
 export const SPARSE = { reason: "sparse" };
 
 export const ATOM_BASE = 2 ** 32;
-export const MAXIMUM_SUBSET_BASE = 20;
-export const MAXIMUM_SELECTION_BITS = 30;
+const MAXIMUM_SUBSET_BASE = 20;
+const MAXIMUM_SELECTION_BITS = 30;
 export const MAXIMUM_MOVES_PER_ELEMENT = 8;
-export const MAXIMUM_SEQUENCES = 1 << 20;
+const MAXIMUM_SEQUENCES = 1 << 20;
 export const MASK_BITS = 31;
 export const MAXIMUM_INTEGER = 2147483647;
-export const MINIMUM_INTEGER = -2147483648;
-export const MAXIMUM_ARRAY_LENGTH = 2 ** 27;
-export const PAGE_SIZE = 1 << 24;
+const MINIMUM_INTEGER = -2147483648;
+const MAXIMUM_ARRAY_LENGTH = 2 ** 27;
+const PAGE_SIZE = 1 << 24;
 export const RESERVED_BYTES = 1 << 18;
 const REC_POOL_SLOTS = 64;
 const REC_POOL_MASK = REC_POOL_SLOTS - 1;
@@ -273,7 +273,7 @@ export const countBits = (mask: number) => {
   return Math.imul((x + (x >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24;
 };
 
-export const findMaskKey = (mask: number, key: number) =>
+const findMaskKey = (mask: number, key: number) =>
   key >= 0 && key < MASK_BITS && ((mask >>> key) & 1) !== 0
     ? countBits(mask & ((1 << key) - 1))
     : -1;
@@ -292,7 +292,7 @@ export const fillRankByteTable = (
   }
 };
 
-export const toKeyInt = (value: Plain): number =>
+const toKeyInt = (value: Plain): number =>
   value === true ? 1 : value === false ? 0 : (value as number) | 0;
 
 export class RecPool {
@@ -964,16 +964,16 @@ export const isSame = (left: Plain, right: Plain): boolean => {
   return true;
 };
 
-export const isKeyClash = (left: number[], right: number[]) =>
+const isKeyClash = (left: number[], right: number[]) =>
   left.length === right.length && left.length > 0 && left[0] >= ATOM_BASE !== right[0] >= ATOM_BASE;
 
-export const getSubSeqLength = (target: Plain[], start: number, end: number) => {
+const getSubSeqLength = (target: Plain[], start: number, end: number) => {
   if (start > end) return 0;
   if (start < 1 || start > target.length || end > target.length) throw DEOPT;
   return end - start + 1;
 };
 
-export const checkInteger = (value: number) =>
+const checkInteger = (value: number) =>
   value > MAXIMUM_INTEGER || value < MINIMUM_INTEGER ? HELPERS.deopt() : value;
 
 export const createArena = (): Arena => {
@@ -1015,14 +1015,14 @@ export const writeVarint = (data: Uint8Array, offset: number, value: number) => 
   return cursor;
 };
 
-export const getNextSelection = (selection: number, all: number) => {
+const getNextSelection = (selection: number, all: number) => {
   const rest = ~selection & all;
   const lowest = rest & -rest;
   const ripple = rest + lowest;
   return ~((((ripple ^ rest) >>> 2) / lowest) | ripple) & all;
 };
 
-export const getSelections = (count: number) => {
+const getSelections = (count: number) => {
   if (count > MAXIMUM_SUBSET_BASE || 2 ** count > activeGetMaximumSetSize()) throw DEOPT;
   const all = (1 << count) - 1;
   const selections = [0];
@@ -1038,7 +1038,7 @@ export const getSelections = (count: number) => {
   return selections;
 };
 
-export const getSubsetOf = (base: Plain[], selection: number) => {
+const getSubsetOf = (base: Plain[], selection: number) => {
   const subset: Plain[] = [];
   for (let rest = selection; rest !== 0;) {
     const bit = 31 - Math.clz32(rest);
@@ -1048,7 +1048,7 @@ export const getSubsetOf = (base: Plain[], selection: number) => {
   return subset;
 };
 
-export const getSubsetMask = (bits: number[], selection: number) => {
+const getSubsetMask = (bits: number[], selection: number) => {
   let subset = 0;
   for (let rest = selection; rest !== 0; rest &= rest - 1) {
     subset |= 1 << bits[bits.length - 1 - (31 - Math.clz32(rest & -rest))];
@@ -1056,7 +1056,7 @@ export const getSubsetMask = (bits: number[], selection: number) => {
   return subset;
 };
 
-export const getBits = (mask: number) => {
+const getBits = (mask: number) => {
   const bits: number[] = [];
   for (let bit = 0; bit < MASK_BITS; bit++) {
     if ((mask & (1 << bit)) !== 0) bits.push(bit);
@@ -1064,7 +1064,7 @@ export const getBits = (mask: number) => {
   return bits;
 };
 
-export const advanceOdometer = (positions: Int32Array, base: number) => {
+const advanceOdometer = (positions: Int32Array, base: number) => {
   for (let index = positions.length - 1; index >= 0; index--) {
     positions[index]++;
     if (positions[index] < base) return true;
@@ -1079,7 +1079,7 @@ export const mixHash = (hash: number) => {
   return remixed ^ (remixed >>> 16);
 };
 
-export const hashWords = (words: Int32Array, start: number, end: number, hash: Int32Array) => {
+const hashWords = (words: Int32Array, start: number, end: number, hash: Int32Array) => {
   let first = 0x811c9dc5;
   let second = 0x9747b28c;
   for (let index = start; index < end; index++) {
@@ -1095,7 +1095,7 @@ export const hashWords = (words: Int32Array, start: number, end: number, hash: I
   hash[1] = mixHash(second ^ (end - start));
 };
 
-export const hashBytes = (
+const hashBytes = (
   data: Uint8Array,
   start: number,
   end: number,
@@ -1126,7 +1126,7 @@ export const hashBytes = (
   hash[1] = mixHash(second ^ (end - start));
 };
 
-export const hashIntArray = (
+const hashIntArray = (
   items: number[],
   firstSeed: number,
   secondSeed: number,
@@ -1144,7 +1144,7 @@ export const hashIntArray = (
   hash[1] = mixHash(second ^ length ^ (first >>> 16));
 };
 
-export const hashBoolArray = (
+const hashBoolArray = (
   items: boolean[],
   firstSeed: number,
   secondSeed: number,
@@ -1162,7 +1162,7 @@ export const hashBoolArray = (
   hash[1] = mixHash(second ^ length ^ (first >>> 16));
 };
 
-export const hashIntMatrix = (
+const hashIntMatrix = (
   rows: number[][],
   firstSeed: number,
   secondSeed: number,
@@ -1213,7 +1213,7 @@ const permuteTies = (sums: Int32Array, order: Int32Array, starts: Int32Array) =>
   return false;
 };
 
-export const getFullOrbits = (preimages: Int32Array[]): Orbits | undefined => {
+const getFullOrbits = (preimages: Int32Array[]): Orbits | undefined => {
   if (preimages.length < MINIMUM_SORTED_IMAGES) return undefined;
   const moved = preimages[0];
   const roots = Int32Array.from({ length: Math.max(0, ...moved) + 1 }, (_value, atom) => atom);
@@ -1758,7 +1758,7 @@ export const hashState = (
   arena.size = arena.start;
 };
 
-export const growHashSetTable = (table: HashSetTable) => {
+const growHashSetTable = (table: HashSetTable) => {
   const old = table.slots;
   const slots = new Int32Array(old.length * 2);
   const mask = table.mask * 2 + 1;

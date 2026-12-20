@@ -327,9 +327,9 @@ interface ExpressionCompiler {
   holdsComposition: (first: Expression, second: Expression, context: Context) => boolean;
 }
 
-export const DEFERRED_NONE = 0;
-export const DEFERRED_PENDING = 1;
-export const DEFERRED_WITHHELD = 2;
+const DEFERRED_NONE = 0;
+const DEFERRED_PENDING = 1;
+const DEFERRED_WITHHELD = 2;
 
 export class DeferredStartupTable {
   readonly states: Uint8Array;

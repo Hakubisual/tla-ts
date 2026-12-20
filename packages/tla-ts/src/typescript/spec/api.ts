@@ -1,5 +1,6 @@
 import ts from "@typescript/typescript6";
-import { markAcceptedCompiledSpec, type CompiledSpec, type CompileOptions } from "../../compile";
+import { compiledSpecs } from "../../accepted-compiled-spec";
+import type { CompiledSpec, CompileOptions } from "../../compile";
 import { isEsModule } from "../context";
 import { createLibrary, type Library } from "../program";
 import { createMemorySystem, getHostSystem, type ProgramSystem } from "../system";
@@ -90,7 +91,12 @@ export const compileJsTla = (
       : /^CHECK_DEADLOCK /m.test(compiled.config)
         ? compiled.config
         : `${compiled.config.trimEnd()}\nCHECK_DEADLOCK FALSE\n`;
-    markAcceptedCompiledSpec(compiled.preparedModules, compiled.source, config, options);
+    compiledSpecs.markAcceptedCompiledSpec(
+      compiled.preparedModules,
+      compiled.source,
+      config,
+      options,
+    );
     return {
       name: compiled.name,
       source: compiled.source,

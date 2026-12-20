@@ -1,5 +1,5 @@
 import type { Expression } from "./ast";
-import { isAcceptedCompiledSpec } from "./compile";
+import { compiledSpecs } from "./accepted-compiled-spec";
 import {
   checkSequentially,
   type Clock,
@@ -222,7 +222,7 @@ export const checkWithClock = async (
       (attemptOptions.preparedModules !== undefined &&
         (attemptOptions.moduleOperators === undefined ||
           attemptOptions.moduleOperators.length === 0) &&
-        isAcceptedCompiledSpec(
+        compiledSpecs.isAcceptedCompiledSpec(
           attemptOptions.preparedModules,
           attemptOptions.source,
           attemptOptions.config,

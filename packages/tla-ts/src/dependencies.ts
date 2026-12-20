@@ -1361,6 +1361,22 @@ const collectLetDefinitions = (
   return numbered;
 };
 
+interface SolvedGraph {
+  readonly fpValid: true;
+  readonly rows: Uint32Array;
+  readonly effects: Uint32Array;
+  readonly closedShown: Uint32Array;
+  readonly hasTlcEval: boolean;
+  readonly hasEffectful: boolean;
+  readonly reverseStarts: Int32Array;
+  readonly reverseCallers: Int32Array;
+  readonly callees: Int32Array;
+  readonly edgeFlags: Uint8Array;
+  readonly owners: Int32Array;
+}
+
+type GraphResult = SolvedGraph | { readonly fpValid: false };
+
 export interface LocalFacts {
   rows: Uint32Array;
   edgeStarts: Int32Array;
@@ -3914,7 +3930,7 @@ export const createDefinitionFacts = (
     }
     return read;
   };
-  let localEdges = shared === undefined ? collectLocalEdges() : readLocalEdges(shared);
+  const localEdges = shared === undefined ? collectLocalEdges() : readLocalEdges(shared);
   const definitionCount = definitions.length;
   const zeroArityBits = new Uint32Array((definitionCount + 31) >>> 5);
   const lazyStoredForArity = lazyGroupRef?.stored;
@@ -3943,7 +3959,21 @@ export const createDefinitionFacts = (
   const queueCapacity = definitionCount + 1;
   const workQueue = new Int32Array(queueCapacity);
   const inQueueBits = new Uint32Array((definitionCount + 31) >>> 5);
-  const solveGraph = (curLocalEdges: typeof localEdges, useFastFp: boolean, usePackFp: boolean) => {
+  function solveGraph(
+    curLocalEdges: typeof localEdges,
+    shouldUseFastFp: false,
+    shouldUsePackFp: false,
+  ): SolvedGraph;
+  function solveGraph(
+    curLocalEdges: typeof localEdges,
+    shouldUseFastFp: boolean,
+    shouldUsePackFp: boolean,
+  ): GraphResult;
+  function solveGraph(
+    curLocalEdges: typeof localEdges,
+    shouldUseFastFp: boolean,
+    shouldUsePackFp: boolean,
+  ): GraphResult {
     const edgeStarts = curLocalEdges.edgeStarts;
     const callees = curLocalEdges.callees;
     const edgeFlags = curLocalEdges.edgeFlags;
@@ -3953,9 +3983,9 @@ export const createDefinitionFacts = (
     const seenStamp = new Int32Array(definitionCount);
     seenStamp.fill(-1);
     const keepEdgeBits = new Uint32Array((edgeCount + 31) >>> 5);
-    const skipPrefixStart = useFastFp ? fastFixedPointRangeStart : -1;
-    const skipPrefixEnd = useFastFp ? fastFixedPointRangeEnd : -1;
-    const pkRangeCount = usePackFp ? packClusterRanges.length : 0;
+    const skipPrefixStart = shouldUseFastFp ? fastFixedPointRangeStart : -1;
+    const skipPrefixEnd = shouldUseFastFp ? fastFixedPointRangeEnd : -1;
+    const pkRangeCount = shouldUsePackFp ? packClusterRanges.length : 0;
     let pkCur = 0;
     for (let caller = 0; caller < definitionCount; caller++) {
       if (caller === skipPrefixStart) {
@@ -3992,14 +4022,14 @@ export const createDefinitionFacts = (
       reverseStarts[id + 1] = reverseStarts[id] + cnt;
       reverseCounts[id] = reverseStarts[id];
     }
-    const fpFinal = useFastFp ? fastFixedPointSnap?.finalState : undefined;
-    const fpTreeIds = useFastFp ? fastFixedPointTreeIds : undefined;
-    const fpExtIds = useFastFp ? fastFixedPointResolvedExt : undefined;
-    const pkSnap = usePackFp ? packClusterSnap : undefined;
-    const pkIds = usePackFp ? packClusterIds : undefined;
-    const pkExtIds = usePackFp ? packClusterExtIds : undefined;
+    const fpFinal = shouldUseFastFp ? fastFixedPointSnap?.finalState : undefined;
+    const fpTreeIds = shouldUseFastFp ? fastFixedPointTreeIds : undefined;
+    const fpExtIds = shouldUseFastFp ? fastFixedPointResolvedExt : undefined;
+    const pkSnap = shouldUsePackFp ? packClusterSnap : undefined;
+    const pkIds = shouldUsePackFp ? packClusterIds : undefined;
+    const pkExtIds = shouldUsePackFp ? packClusterExtIds : undefined;
     const activeClusterCs: number[] = [];
-    if (usePackFp && pkIds !== undefined) {
+    if (shouldUsePackFp && pkIds !== undefined) {
       const activeCSeen = new Uint8Array(pkIds.length);
       for (let c = 0; c < pkIds.length; c++) {
         const id = pkIds[c];
@@ -4024,7 +4054,7 @@ export const createDefinitionFacts = (
           }
         }
       }
-      if (useFastFp && fpExtIds !== undefined) {
+      if (shouldUseFastFp && fpExtIds !== undefined) {
         for (let ei = 0; ei < fpExtIds.length; ei++) {
           const extId = fpExtIds[ei];
           for (let ri = 0; ri < pkRangeCount; ri++) {
@@ -4067,12 +4097,12 @@ export const createDefinitionFacts = (
         reverseFlags[position] = edgeFlags[edge];
       }
     }
-    const useAnySkip = useFastFp || usePackFp;
+    const shouldSkip = shouldUseFastFp || shouldUsePackFp;
     let fpOk =
-      (!useFastFp ||
+      (!shouldUseFastFp ||
         (fpFinal !== undefined && fpTreeIds !== undefined && fpExtIds !== undefined)) &&
-      (!usePackFp || (pkSnap !== undefined && pkIds !== undefined && pkExtIds !== undefined));
-    if (fpOk && useFastFp && fpFinal !== undefined && fpExtIds !== undefined) {
+      (!shouldUsePackFp || (pkSnap !== undefined && pkIds !== undefined && pkExtIds !== undefined));
+    if (fpOk && shouldUseFastFp && fpFinal !== undefined && fpExtIds !== undefined) {
       for (let ei = 0; ei < fpExtIds.length; ei++) {
         const extId = fpExtIds[ei];
         const extZero = (zeroArityBits[extId >>> 5] & (1 << (extId & 31))) !== 0 ? 1 : 0;
@@ -4082,7 +4112,7 @@ export const createDefinitionFacts = (
         }
       }
     }
-    if (fpOk && usePackFp && pkSnap !== undefined && pkExtIds !== undefined) {
+    if (fpOk && shouldUsePackFp && pkSnap !== undefined && pkExtIds !== undefined) {
       for (let ei = 0; ei < pkExtIds.length; ei++) {
         const extId = pkExtIds[ei];
         const extZero = (zeroArityBits[extId >>> 5] & (1 << (extId & 31))) !== 0 ? 1 : 0;
@@ -4145,15 +4175,17 @@ export const createDefinitionFacts = (
         }
       };
       let tail = 0;
-      const useRangeSkip = fpOk && useFastFp && fpSeed !== undefined && skipPrefixStart >= 0;
-      const usePkSkip = fpOk && usePackFp && pkFinalSeed !== undefined && pkRangeCount > 0;
+      const shouldSkipRange =
+        fpOk && shouldUseFastFp && fpSeed !== undefined && skipPrefixStart >= 0;
+      const shouldSkipPack =
+        fpOk && shouldUsePackFp && pkFinalSeed !== undefined && pkRangeCount > 0;
       let pki = 0;
       for (let id = 0; id < definitionCount; id++) {
-        if (useRangeSkip && id === skipPrefixStart) {
+        if (shouldSkipRange && id === skipPrefixStart) {
           id = skipPrefixEnd - 1;
           continue;
         }
-        if (usePkSkip) {
+        if (shouldSkipPack) {
           while (pki < pkRangeCount && packClusterRanges[pki].end <= id) pki++;
           if (pki < pkRangeCount && id === packClusterRanges[pki].start) {
             id = packClusterRanges[pki].end - 1;
@@ -4170,7 +4202,7 @@ export const createDefinitionFacts = (
           }
         }
       }
-      if (useRangeSkip) {
+      if (shouldSkipRange) {
         for (let ai = 0; ai < activePrefixIds.length; ai++) {
           const id = activePrefixIds[ai];
           const bits = source[id * stride] & mask;
@@ -4181,7 +4213,12 @@ export const createDefinitionFacts = (
           }
         }
       }
-      if (usePkSkip && pkIds !== undefined && pkIntSeed !== undefined && pkIntNz !== undefined) {
+      if (
+        shouldSkipPack &&
+        pkIds !== undefined &&
+        pkIntSeed !== undefined &&
+        pkIntNz !== undefined
+      ) {
         for (let ni = 0; ni < pkIntNz.length; ni++) {
           const c = pkIntNz[ni];
           const id = pkIds[c];
@@ -4202,7 +4239,7 @@ export const createDefinitionFacts = (
       drainQueue(0, tail);
       if (
         fpOk &&
-        usePackFp &&
+        shouldUsePackFp &&
         pkSnap !== undefined &&
         pkIds !== undefined &&
         pkExtIds !== undefined &&
@@ -4260,7 +4297,7 @@ export const createDefinitionFacts = (
           drainQueue(0, propTail);
         }
       }
-      if (fpOk && useAnySkip) {
+      if (fpOk && shouldSkip) {
         const checkExt = (extIds: Int32Array, expected: Uint32Array, extStride: number) => {
           for (let ei = 0; ei < extIds.length; ei++) {
             if (closed[extIds[ei]] !== (expected[ei * extStride] & mask)) return false;
@@ -4303,13 +4340,13 @@ export const createDefinitionFacts = (
           if (seedTail > 0) drainQueue(0, seedTail);
         };
         const hasFp =
-          useFastFp &&
+          shouldUseFastFp &&
           fpSeed !== undefined &&
           fpTreeIds !== undefined &&
           fpExtIds !== undefined &&
           fpExtExpected !== undefined;
         const hasPk =
-          usePackFp &&
+          shouldUsePackFp &&
           pkFinalSeed !== undefined &&
           pkIds !== undefined &&
           pkExtIds !== undefined &&
@@ -4439,18 +4476,18 @@ export const createDefinitionFacts = (
       }
       return isBudgetExceeded;
     };
-    if (!useAnySkip || fpOk) {
+    if (!shouldSkip || fpOk) {
       let tail = 0;
-      const useReadsSkip = fpOk && useFastFp && skipPrefixStart >= 0;
-      const useReadsPkSkip = fpOk && usePackFp && pkRangeCount > 0;
+      const shouldSkipReads = fpOk && shouldUseFastFp && skipPrefixStart >= 0;
+      const shouldSkipPackReads = fpOk && shouldUsePackFp && pkRangeCount > 0;
       let pki = 0;
       if (words === 2) {
         for (let id = 0; id < definitionCount; id++) {
-          if (useReadsSkip && id === skipPrefixStart) {
+          if (shouldSkipReads && id === skipPrefixStart) {
             id = skipPrefixEnd - 1;
             continue;
           }
-          if (useReadsPkSkip) {
+          if (shouldSkipPackReads) {
             while (pki < pkRangeCount && packClusterRanges[pki].end <= id) pki++;
             if (pki < pkRangeCount && id === packClusterRanges[pki].start) {
               id = packClusterRanges[pki].end - 1;
@@ -4465,7 +4502,7 @@ export const createDefinitionFacts = (
             workQueue[tail++] = id;
           }
         }
-        if (useReadsSkip) {
+        if (shouldSkipReads) {
           for (let ai = 0; ai < activePrefixIds.length; ai++) {
             const id = activePrefixIds[ai];
             const base = id * 2;
@@ -4477,11 +4514,11 @@ export const createDefinitionFacts = (
         }
       } else {
         for (let id = 0; id < definitionCount; id++) {
-          if (useReadsSkip && id === skipPrefixStart) {
+          if (shouldSkipReads && id === skipPrefixStart) {
             id = skipPrefixEnd - 1;
             continue;
           }
-          if (useReadsPkSkip) {
+          if (shouldSkipPackReads) {
             while (pki < pkRangeCount && packClusterRanges[pki].end <= id) pki++;
             if (pki < pkRangeCount && id === packClusterRanges[pki].start) {
               id = packClusterRanges[pki].end - 1;
@@ -4500,7 +4537,7 @@ export const createDefinitionFacts = (
             workQueue[tail++] = id;
           }
         }
-        if (useReadsSkip) {
+        if (shouldSkipReads) {
           for (let ai = 0; ai < activePrefixIds.length; ai++) {
             const id = activePrefixIds[ai];
             const base = id * words;
@@ -4515,7 +4552,7 @@ export const createDefinitionFacts = (
           }
         }
       }
-      if (useReadsPkSkip && pkSnap !== undefined && pkIds !== undefined) {
+      if (shouldSkipPackReads && pkSnap !== undefined && pkIds !== undefined) {
         const pkIntRows = pkSnap.intRows;
         const pkIntNz = pkSnap.intNzReads;
         for (let ni = 0; ni < pkIntNz.length; ni++) {
@@ -4539,7 +4576,7 @@ export const createDefinitionFacts = (
       if (
         !isBudgetExceeded &&
         fpOk &&
-        usePackFp &&
+        shouldUsePackFp &&
         pkSnap !== undefined &&
         pkIds !== undefined &&
         pkExtIds !== undefined &&
@@ -4616,7 +4653,7 @@ export const createDefinitionFacts = (
         }
       }
       if (isBudgetExceeded) {
-        if (useAnySkip) {
+        if (shouldSkip) {
           fpOk = false;
         } else {
           const readStarts = new Int32Array(definitionCount + 1);
@@ -4638,7 +4675,7 @@ export const createDefinitionFacts = (
           };
           reads = closeMultiWord(local, words, readEdges, computeSccOrder(readEdges), READ_MASK);
         }
-      } else if (fpOk && useAnySkip) {
+      } else if (fpOk && shouldSkip) {
         const checkReadsExt = (extIds: Int32Array, expectedRows: Uint32Array) => {
           for (let ei = 0; ei < extIds.length; ei++) {
             const dst = extIds[ei] * words;
@@ -4682,9 +4719,12 @@ export const createDefinitionFacts = (
           return true;
         };
         const hasFp =
-          useFastFp && fpFinal !== undefined && fpTreeIds !== undefined && fpExtIds !== undefined;
+          shouldUseFastFp &&
+          fpFinal !== undefined &&
+          fpTreeIds !== undefined &&
+          fpExtIds !== undefined;
         const hasPk =
-          usePackFp && pkSnap !== undefined && pkIds !== undefined && pkExtIds !== undefined;
+          shouldUsePackFp && pkSnap !== undefined && pkIds !== undefined && pkExtIds !== undefined;
         if (hasPk && hasFp) {
           if (checkReadsExt(pkExtIds, pkSnap.finalExtRows)) {
             if (
@@ -4731,21 +4771,7 @@ export const createDefinitionFacts = (
         }
       }
     }
-    if (useAnySkip && !fpOk) {
-      return {
-        fpValid: false,
-        rows: reads,
-        effects: new Uint32Array(0),
-        closedShown: localImpurity,
-        hasTlcEval: false,
-        hasEffectful: false,
-        reverseStarts,
-        reverseCallers,
-        callees,
-        edgeFlags,
-        owners,
-      };
-    }
+    if (shouldSkip && !fpOk) return { fpValid: false };
     const levels = closeSingleWordReverse(
       local,
       words,
@@ -4766,7 +4792,7 @@ export const createDefinitionFacts = (
       pkSnap?.hookMaskLevels,
     );
     const startup =
-      useAnySkip && !fpOk
+      shouldSkip && !fpOk
         ? new Uint32Array(0)
         : closeSingleWordReverse(
             local,
@@ -4788,7 +4814,7 @@ export const createDefinitionFacts = (
             pkSnap?.hookMaskStartup,
           );
     const closedShown =
-      useAnySkip && !fpOk
+      shouldSkip && !fpOk
         ? localImpurity
         : environment.substitutions.size > 0
           ? closeSingleWordReverse(
@@ -4812,7 +4838,7 @@ export const createDefinitionFacts = (
             )
           : localImpurity;
     const effects =
-      useAnySkip && !fpOk
+      shouldSkip && !fpOk
         ? new Uint32Array(0)
         : closeSingleWordReverse(
             localImpurity,
@@ -4833,21 +4859,7 @@ export const createDefinitionFacts = (
             1,
             pkSnap?.hookMaskPlain,
           );
-    if (useAnySkip && !fpOk) {
-      return {
-        fpValid: false,
-        rows: reads,
-        effects,
-        closedShown,
-        hasTlcEval: false,
-        hasEffectful: false,
-        reverseStarts,
-        reverseCallers,
-        callees,
-        edgeFlags,
-        owners,
-      };
-    }
+    if (shouldSkip && !fpOk) return { fpValid: false };
     const purity = new Uint32Array(definitionCount);
     {
       const drainPurity = (tailInit: number) => {
@@ -4887,15 +4899,17 @@ export const createDefinitionFacts = (
         }
       };
       let tail = 0;
-      const usePuritySkip = fpOk && useFastFp && fpFinal !== undefined && skipPrefixStart >= 0;
-      const usePurityPkSkip = fpOk && usePackFp && pkSnap !== undefined && pkRangeCount > 0;
+      const shouldSkipPurity =
+        fpOk && shouldUseFastFp && fpFinal !== undefined && skipPrefixStart >= 0;
+      const shouldSkipPackPurity =
+        fpOk && shouldUsePackFp && pkSnap !== undefined && pkRangeCount > 0;
       let pki = 0;
       for (let id = 0; id < definitionCount; id++) {
-        if (usePuritySkip && id === skipPrefixStart) {
+        if (shouldSkipPurity && id === skipPrefixStart) {
           id = skipPrefixEnd - 1;
           continue;
         }
-        if (usePurityPkSkip) {
+        if (shouldSkipPackPurity) {
           while (pki < pkRangeCount && packClusterRanges[pki].end <= id) pki++;
           if (pki < pkRangeCount && id === packClusterRanges[pki].start) {
             id = packClusterRanges[pki].end - 1;
@@ -4912,7 +4926,7 @@ export const createDefinitionFacts = (
           }
         }
       }
-      if (usePuritySkip) {
+      if (shouldSkipPurity) {
         for (let ai = 0; ai < activePrefixIds.length; ai++) {
           const id = activePrefixIds[ai];
           const bits = localImpurity[id] & PURITY_MASK;
@@ -4923,7 +4937,7 @@ export const createDefinitionFacts = (
           }
         }
       }
-      if (usePurityPkSkip && pkSnap !== undefined && pkIds !== undefined) {
+      if (shouldSkipPackPurity && pkSnap !== undefined && pkIds !== undefined) {
         const pkIntRows = pkSnap.intRows;
         const pkIntNz = pkSnap.intNzPurity;
         for (let ni = 0; ni < pkIntNz.length; ni++) {
@@ -4946,7 +4960,7 @@ export const createDefinitionFacts = (
       drainPurity(tail);
       if (
         fpOk &&
-        usePackFp &&
+        shouldUsePackFp &&
         pkSnap !== undefined &&
         pkIds !== undefined &&
         pkExtIds !== undefined &&
@@ -5009,7 +5023,7 @@ export const createDefinitionFacts = (
           drainPurity(propTail);
         }
       }
-      if (fpOk && useAnySkip) {
+      if (fpOk && shouldSkip) {
         const checkPurityExt = (extIds: Int32Array, expectedRows: Uint32Array) => {
           for (let ei = 0; ei < extIds.length; ei++) {
             if (purity[extIds[ei]] !== (expectedRows[ei * words] & PURITY_MASK)) return false;
@@ -5037,9 +5051,12 @@ export const createDefinitionFacts = (
           if (seedTail > 0) drainPurity(seedTail);
         };
         const hasFp =
-          useFastFp && fpFinal !== undefined && fpTreeIds !== undefined && fpExtIds !== undefined;
+          shouldUseFastFp &&
+          fpFinal !== undefined &&
+          fpTreeIds !== undefined &&
+          fpExtIds !== undefined;
         const hasPk =
-          usePackFp && pkSnap !== undefined && pkIds !== undefined && pkExtIds !== undefined;
+          shouldUsePackFp && pkSnap !== undefined && pkIds !== undefined && pkExtIds !== undefined;
         if (hasPk && hasFp) {
           if (checkPurityExt(pkExtIds, pkSnap.finalExtRows)) {
             seedPurityAndDrain(pkIds, pkSnap.finalRows, pkSnap.nzPurity);
@@ -5082,21 +5099,7 @@ export const createDefinitionFacts = (
         }
       }
     }
-    if (useAnySkip && !fpOk) {
-      return {
-        fpValid: false,
-        rows: reads,
-        effects,
-        closedShown,
-        hasTlcEval: false,
-        hasEffectful: false,
-        reverseStarts,
-        reverseCallers,
-        callees,
-        edgeFlags,
-        owners,
-      };
-    }
+    if (shouldSkip && !fpOk) return { fpValid: false };
     const rows = reads;
     let hasTlcEval = false;
     let hasEffectful = false;
@@ -5125,29 +5128,26 @@ export const createDefinitionFacts = (
       edgeFlags,
       owners,
     };
-  };
+  }
   let solved = solveGraph(localEdges, fastFixedPointActive, packFastFpActive);
-  if (fastFixedPointActive || packFastFpActive) {
-    if (!solved.fpValid) {
-      if (packFastFpActive) {
-        ensureResolvedPacks();
-        recordingPackCluster = true;
-      }
-      fastFixedPointActive = false;
-      fastFixedPointSkippedLets = false;
-      packFastFpActive = false;
-      packFastFpSkippedLets = false;
-      local.fill(0);
-      localImpurity.fill(0);
-      lets.parents.length = 0;
-      lets.effects.length = 0;
-      lets.numbers.clear();
-      letStarts.fill(-1);
-      extraCallers.length = 0;
-      extraTargets.length = 0;
-      localEdges = collectLocalEdges(true);
-      solved = solveGraph(localEdges, false, false);
+  if (!solved.fpValid) {
+    if (packFastFpActive) {
+      ensureResolvedPacks();
+      recordingPackCluster = true;
     }
+    fastFixedPointActive = false;
+    fastFixedPointSkippedLets = false;
+    packFastFpActive = false;
+    packFastFpSkippedLets = false;
+    local.fill(0);
+    localImpurity.fill(0);
+    lets.parents.length = 0;
+    lets.effects.length = 0;
+    lets.numbers.clear();
+    letStarts.fill(-1);
+    extraCallers.length = 0;
+    extraTargets.length = 0;
+    solved = solveGraph(collectLocalEdges(true), false, false);
   }
   const {
     rows,

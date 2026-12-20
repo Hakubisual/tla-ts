@@ -375,7 +375,7 @@ const createLazyLevels = (
 const isDecodedDefinition = (value: object): value is Definition =>
   "kind" in value && "name" in value && "body" in value;
 
-export const readPreparedModules = (
+const readPreparedModules = (
   encoded: EncodedGraph,
   oobTexts?: readonly (() => string)[],
 ): PreparedModule[] => {

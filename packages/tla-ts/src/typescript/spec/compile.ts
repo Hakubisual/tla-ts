@@ -4186,10 +4186,12 @@ const loadFiles = (
     path: string,
     text: string,
     formatHint: "commonjs" | "module" | "auto",
+    metaKey?: string,
   ): ParsedFileMeta | undefined => {
     const known = cachedMetaByPath.get(path);
     if (known !== undefined) return known ?? undefined;
-    const key = computeFileMetaKey(formatHint, path, getRawTextHash(path, text), nodeEnv);
+    const key =
+      metaKey ?? computeFileMetaKey(formatHint, path, getRawTextHash(path, text), nodeEnv);
     const loaded = loadParsedFileMeta(key);
     if (
       loaded !== undefined &&
@@ -4387,7 +4389,7 @@ const loadFiles = (
               : (getCachedStaticModuleFormat(path) ?? "auto");
       rawTextHash = getRawTextHash(path, text);
       metaKey = computeFileMetaKey(formatHint, path, rawTextHash, nodeEnv);
-      const cachedMeta = getValidMeta(path, text, formatHint);
+      const cachedMeta = getValidMeta(path, text, formatHint, metaKey);
       if (cachedMeta !== undefined) {
         return {
           path,

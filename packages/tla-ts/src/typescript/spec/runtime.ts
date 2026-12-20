@@ -11,8 +11,6 @@ import {
   type Library,
 } from "./library";
 import type { RuntimeRealm } from "./realm";
-export { getHostLocale, getHostRealmFacts, getLocaleEntry, LOCALE_METHODS } from "./host-locale";
-export { getHostCalendars, getHostDateFormat, getHostTimeZone } from "./host-intl-data";
 
 const DEFINITIONS = [
   `SetO(s, v, o) == [s EXCEPT !.objs = HeapSet(@, v.id, o), !.written = @ \\/ v.id <= s.writeMark.objects]`,

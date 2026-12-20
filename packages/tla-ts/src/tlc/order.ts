@@ -708,28 +708,6 @@ const moduleReferencesCache = new WeakMap<
 >();
 
 const staticModuleUnitsCache = new WeakMap<Module, Map<string, readonly ModuleUnit[]>>();
-const moduleCanonicalDefNamesCache = new WeakMap<
-  Module,
-  { readonly all: readonly string[]; readonly exported: readonly string[] }
->();
-
-const getCachedCanonicalDefNames = (mod: Module) => {
-  let cached = moduleCanonicalDefNamesCache.get(mod);
-  if (cached === undefined) {
-    const defs = mod.definitions;
-    const all: string[] = [];
-    const exported: string[] = [];
-    for (let index = 0; index < defs.length; index++) {
-      const def = defs[index];
-      const name = getCanonicalName(def.name);
-      all.push(name);
-      if (!def.isLocal) exported.push(name);
-    }
-    cached = { all, exported };
-    moduleCanonicalDefNamesCache.set(mod, cached);
-  }
-  return cached;
-};
 
 const readModuleText = (
   text: string | undefined,
@@ -1551,24 +1529,16 @@ export const createTlcOrder = (
         if (declaredSet.has(otherList[index].name)) return undefined;
       }
       const defs = mod.definitions;
-      if (item.isLayout && defs.length > 512) {
-        const table = getDefinitionNameTable(defs);
-        if (!table.hasNonIdentifierName && (!table.hasLocal || isRoot)) {
-          for (let index = 0; index < declared.length; index++) {
-            if (table.getIndex(declared[index]) !== -1) return undefined;
-          }
-        } else {
-          for (let index = 0; index < defs.length; index++) {
-            const def = defs[index];
-            if (!isRoot && def.isLocal) continue;
-            if (declaredSet.has(getCanonicalName(def.name))) return undefined;
-          }
+      const table = item.isLayout && defs.length > 512 ? getDefinitionNameTable(defs) : undefined;
+      if (table !== undefined && !table.hasNonIdentifierName && (!table.hasLocal || isRoot)) {
+        for (let index = 0; index < declared.length; index++) {
+          if (table.getIndex(declared[index]) !== -1) return undefined;
         }
       } else {
-        const names = getCachedCanonicalDefNames(mod);
-        const list = isRoot ? names.all : names.exported;
-        for (let index = 0; index < list.length; index++) {
-          if (declaredSet.has(list[index])) return undefined;
+        for (let index = 0; index < defs.length; index++) {
+          const def = defs[index];
+          if (!isRoot && def.isLocal) continue;
+          if (declaredSet.has(getCanonicalName(def.name))) return undefined;
         }
       }
       const assumptions = mod.assumptions;
@@ -1609,10 +1579,11 @@ export const createTlcOrder = (
         for (let index = 0; index < mod.variables.length; index++) {
           seenNames.add(mod.variables[index].name);
         }
-        const names = getCachedCanonicalDefNames(mod);
-        const list = isRoot ? names.all : names.exported;
-        for (let index = 0; index < list.length; index++) {
-          seenNames.add(list[index]);
+        const defs = mod.definitions;
+        for (let index = 0; index < defs.length; index++) {
+          const def = defs[index];
+          if (!isRoot && def.isLocal) continue;
+          seenNames.add(getCanonicalName(def.name));
         }
         for (let index = 0; index < mod.assumptions.length; index++) {
           const assumptionName = mod.assumptions[index].name;

@@ -108,8 +108,8 @@ const getWrite =
     return true;
   };
 
-void import("./cli/shared").then((shared) => {
-  const isProgram = process.argv.slice(2).some(shared.isProgramArgument);
+void import("./cli/program-input").then((input) => {
+  const isProgram = process.argv.slice(2).some(input.isProgramArgument);
   const isMain = !isProgram || process.getBuiltinModule("node:worker_threads").isMainThread;
   if (isMain) process.on("uncaughtException", reportCrash);
   if (isProgram && isMain) {

@@ -42,7 +42,8 @@ import {
 } from "../prover/tlapm/cache";
 import { formatTlcDate } from "../tlc/messages";
 import { TLAPM_COMMAND, USAGE, type ParsedArgs } from "./options";
-import { getInputPaths, isProgramPath } from "./shared";
+import { isProgramPath } from "./program-input";
+import { getInputPaths } from "./shared";
 
 interface TlapmArgument {
   name: string;

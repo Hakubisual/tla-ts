@@ -68,6 +68,7 @@ import {
   printWelcome,
   type Timing,
 } from "./tlc-output";
+import { isProgramArgument, isProgramPath } from "./program-input";
 import {
   createModuleLoader,
   findModuleFile,
@@ -80,8 +81,6 @@ import {
   printMissingFile,
   printMissingFile174,
   reportErrors,
-  isProgramArgument,
-  isProgramPath,
   reportMissingModules174,
   resolveModulePath,
   toLibraryPath,

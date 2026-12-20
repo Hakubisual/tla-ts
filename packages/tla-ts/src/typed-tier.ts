@@ -10438,7 +10438,7 @@ const compileSpec = (
           _sent.hasZero = true;
         } else {
           const _ch = _ctx.coordHashes;
-          if (_ch !== undefined && (a | b) !== 0) {
+          if (_ch !== undefined && a !== 0 && b !== 0) {
             const _cm = _ctx.coordMask;
             const _cm2 = (_cm << 1) | 1;
             for (let _cb = (a & _cm) << 1; ; _cb = (_cb + 2) & _cm2) {
@@ -11523,7 +11523,6 @@ const search = (
       ? {
           table,
           keys,
-          hasTableIndices,
           statistics,
           expansion,
           level,

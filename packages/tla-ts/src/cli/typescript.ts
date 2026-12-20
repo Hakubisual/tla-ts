@@ -25,7 +25,7 @@ import {
   type TypelessModule,
 } from "../errors";
 import { getClockRuns } from "../typescript/spec/clock";
-import { isProgramPath } from "./shared";
+import { isProgramPath } from "./program-input";
 import { foldNames } from "../typescript/spec/library";
 import { printCode } from "../typescript/spec/code-tree";
 import { CHARACTERS, getEncodedUnits, getUnitsOf, isTlaString } from "../typescript/spec/units";

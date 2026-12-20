@@ -128,7 +128,6 @@ import {
   createSortedRecord,
   createNormalizedSet,
   markSortedSet,
-  createWrittenRecord,
   createTuple,
   formatValue,
   getParametersSize,
@@ -327,9 +326,9 @@ interface ExpressionCompiler {
   holdsComposition: (first: Expression, second: Expression, context: Context) => boolean;
 }
 
-export const DEFERRED_NONE = 0;
-export const DEFERRED_PENDING = 1;
-export const DEFERRED_WITHHELD = 2;
+const DEFERRED_NONE = 0;
+const DEFERRED_PENDING = 1;
+const DEFERRED_WITHHELD = 2;
 
 export class DeferredStartupTable {
   readonly states: Uint8Array;
@@ -533,9 +532,11 @@ export interface Context {
 
 export type Evaluator = (context: Context) => Value;
 
+// eslint-disable-next-line unicorn/no-new-array
+const createValueRange = (length: number) => new Array<Value>(length);
+
 const evaluateAll = (evaluators: Evaluator[], context: Context) => {
-  // eslint-disable-next-line unicorn/no-new-array
-  const values = new Array<Value>(evaluators.length);
+  const values = createValueRange(evaluators.length);
   for (let index = 0; index < evaluators.length; index++)
     values[index] = evaluators[index](context);
   return values;
@@ -5143,15 +5144,16 @@ const compileRecord = (recordFields: RecordField[], environment: Environment): E
   const shape = getRecordShape(names);
   const writtenNames = recordFields.map((field) => field.name);
   if (writtenNames.some((name, index) => name !== names[index])) {
-    const writtenIndexes = fields.map((field) => recordFields.indexOf(field));
-    return (context) =>
-      createWrittenRecord(
-        names,
-        writtenIndexes,
-        values.map((value) => value(context)),
-        writtenNames,
-        shape,
-      );
+    const slots = recordFields.map((field) => fields.indexOf(field));
+    return (context) => {
+      const range = createValueRange(values.length);
+      for (let index = 0; index < values.length; index++) {
+        range[slots[index]] = values[index](context);
+      }
+      const record = createSortedRecord(names, range, shape);
+      record.writtenKeys = writtenNames;
+      return record;
+    };
   }
   return (context) =>
     createSortedRecord(

@@ -8,12 +8,7 @@ import {
   TLC_GET_ALL_LINE_COUNT,
 } from "./core-modules";
 
-export {
-  CORE_STANDARD_MODULES,
-  SANY_174_STANDARD_MODULE_NAMES,
-  SANY_STANDARD_MODULE_NAMES,
-  TLC_GET_ALL_LINE_COUNT,
-};
+export { SANY_174_STANDARD_MODULE_NAMES, SANY_STANDARD_MODULE_NAMES, TLC_GET_ALL_LINE_COUNT };
 
 export type SanyStandardDataModule = typeof import("./standard-data");
 
@@ -21,11 +16,7 @@ let loaded: SanyStandardDataModule | undefined;
 let storedTokensByText: Map<string, string> | undefined;
 let storedTextsByText: Map<string, string> | undefined;
 
-export const registerSanyStandardData = (impl: SanyStandardDataModule) => {
-  loaded = impl;
-};
-
-export const getSanyStandardDataSync = (): SanyStandardDataModule => {
+const getSanyStandardDataSync = (): SanyStandardDataModule => {
   if (loaded !== undefined) return loaded;
   const nodeModule = globalThis.process?.getBuiltinModule?.("node:module");
   if (nodeModule !== undefined) {

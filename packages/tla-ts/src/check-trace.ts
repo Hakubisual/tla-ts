@@ -341,7 +341,7 @@ export const createTraceBuilder = (context: TraceContext) => {
     const last = steps.length - 1;
     const isPrintFingerprinted =
       known > 0 && !is174 && (last > 0 || traceOptions.incomplete !== undefined);
-    const findPositionAction = (position: number, stepSearch: PositionSearch = {}) => {
+    const findPositionAction = (position: number, stepSearch: PositionSearch) => {
       const isHeld = stepSearch.isHeld ?? (known === 2 && position === last);
       const printedState = traceOptions.isSearchPath ? steps[position].state : undefined;
       return position === 0 || steps[position].action === "Stuttering"

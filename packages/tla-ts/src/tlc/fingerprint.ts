@@ -663,11 +663,7 @@ export const getFunctionHeaderExtension = (length: number): [number, number, num
   return extension;
 };
 
-export const extendZeros = (
-  startHigh: number,
-  startLow: number,
-  length: number,
-): [number, number] => {
+const extendZeros = (startHigh: number, startLow: number, length: number): [number, number] => {
   if (length >= 16) {
     const outerHigh = high;
     const outerLow = low;

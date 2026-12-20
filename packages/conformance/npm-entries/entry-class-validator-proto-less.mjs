@@ -28,7 +28,7 @@ let threwDefault = false;
 let defaultErrors = [];
 try {
   defaultErrors = validateSync(params);
-} catch (error) {
+} catch {
   threwDefault = true;
 }
 
@@ -36,7 +36,7 @@ let threwLoose = false;
 let looseErrors = [];
 try {
   looseErrors = validateSync(params, { forbidUnknownValues: false });
-} catch (error) {
+} catch {
   threwLoose = true;
 }
 

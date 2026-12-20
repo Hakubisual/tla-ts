@@ -64,7 +64,7 @@ export const findTimerValue = (node: ts.Node): ts.Node | undefined =>
     ? node
     : ts.forEachChild(node, findTimerValue);
 
-export const isModuleFile = (file: ts.SourceFile) =>
+const isModuleFile = (file: ts.SourceFile) =>
   isJavaScriptFile(file.fileName)
     ? file.impliedNodeFormat === ts.ModuleKind.ESNext
     : file.statements.some(isModuleSyntax) || hasTopLevelAwait(file);
@@ -113,7 +113,7 @@ export const getAnyFunction = (node: ts.Node | undefined): FunctionNode | undefi
         ? getAnyFunction(skipCasts(node.expression))
         : undefined;
 
-export const getFunction = (node: ts.Node | undefined) => {
+const getFunction = (node: ts.Node | undefined) => {
   const found = getAnyFunction(node);
   return found !== undefined && isPlain(found) ? found : undefined;
 };

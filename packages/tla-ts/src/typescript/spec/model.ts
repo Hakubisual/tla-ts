@@ -836,7 +836,7 @@ const planModel = (
   source: string,
   fileName: string,
   runtime: JsTlaRuntime,
-  options: ModelOptions = {},
+  options: ModelOptions,
 ): ModelPlan | JsTlaScript => {
   const system = options.system ?? getHostSystem();
   const isStrict = options.isStrict ?? false;

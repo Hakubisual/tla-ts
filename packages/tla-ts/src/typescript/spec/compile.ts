@@ -3318,20 +3318,6 @@ const collectSpecifierEntries = (
   const hasImportText = text.includes("import");
   if (kind === "module") {
     if (!hasImportText && !text.includes("export")) return { map, entries };
-    if (!/\bimport\s*\(/.test(text)) {
-      const statements = sourceFile.statements;
-      for (let index = 0; index < statements.length; index++) {
-        const statement = statements[index];
-        if (isImportDeclaration(statement) || isExportDeclaration(statement)) {
-          const literal = statement.moduleSpecifier;
-          if (literal !== undefined && isStringLiteralLike(literal)) {
-            map.set(literal.text, literal);
-            entries.push({ specifier: literal.text, literal, requireCall: undefined });
-          }
-        }
-      }
-      return { map, entries };
-    }
   } else if (kind === "commonjs") {
     if (!text.includes("require") && !hasImportText && !text.includes("\\u")) {
       return { map, entries };

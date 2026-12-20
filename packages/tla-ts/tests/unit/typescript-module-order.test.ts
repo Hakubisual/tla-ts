@@ -467,7 +467,7 @@ describe("reuse immutable per-module compilation units soundly", () => {
   it("reuses .tle warm entry manifests across unrelated env changes and invalidates on file edits", () => {
     const directory = mkdtempSync(join(tmpdir(), "tla-ts-entry-cache-"));
     const units = join(directory, "units");
-    const run = (extraEnv: Record<string, string> = {}) =>
+    const run = (extraEnv: Record<string, string>) =>
       spawnSync(
         process.execPath,
         [join(PACKAGE, "dist/cli.js"), "-noTE", "-workers", "1", "model.ts"],

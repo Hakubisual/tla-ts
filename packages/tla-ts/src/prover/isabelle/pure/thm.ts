@@ -755,12 +755,6 @@ export const tryEqAssumption = (index: number, state: Thm): Thm | undefined => {
   );
 };
 
-export const eqAssumption = (index: number, state: Thm): Thm => {
-  const result = tryEqAssumption(index, state);
-  if (result === undefined) throw new TlaIsabelleError("THM", "eq_assumption");
-  return result;
-};
-
 export const rotateRule = (count: number, index: number, state: Thm): Thm => {
   const parts = destState(state, index);
   const params = stripAllVars(parts.goal);

@@ -260,19 +260,6 @@ const extractLeafItemsFrom = <Item>(nets: readonly Net<Item>[], start: number): 
   return items;
 };
 
-export const matchTermNet = <Item>(net: Net<Item>, term: Term): Item[] => {
-  if (net.kind === "Leaf") return [];
-  const matched = scratchMatched as Net<Item>[];
-  const work = scratchWork as Net<Item>[];
-  const matchedBase = matched.length;
-  const workBase = work.length;
-  collectMatching(false, term, net, matched, work);
-  const items = extractLeafItemsFrom(matched, matchedBase);
-  matched.length = matchedBase;
-  work.length = workBase;
-  return items;
-};
-
 export const collectMatchedTermNetNodes = <Item>(
   isUnif: boolean,
   net: Net<Item>,

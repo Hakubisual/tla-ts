@@ -1126,12 +1126,7 @@ const hashBytes = (
   hash[1] = mixHash(second ^ (end - start));
 };
 
-const hashIntArray = (
-  items: number[],
-  firstSeed: number,
-  secondSeed: number,
-  hash: Int32Array,
-) => {
+const hashIntArray = (items: number[], firstSeed: number, secondSeed: number, hash: Int32Array) => {
   let first = firstSeed;
   let second = secondSeed;
   const length = items.length;

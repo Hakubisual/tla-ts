@@ -7297,6 +7297,9 @@ const LINEAR_SEARCH_LIMIT = 32;
 const findDomainIndex = (functionValue: FunctionValue, argument: Value) =>
   findSortedIndex(functionValue.domain, argument);
 
+const isTracedKeyEqual = (key: Value, argument: Value) =>
+  callTracedMethod(key, () => equalsLikeTlc(key, argument));
+
 const findKeyLikeTlc = (functionValue: FunctionValue, argument: Value) => {
   const keys = getWrittenKeys(functionValue);
   const domain = functionValue.domain;
@@ -7310,8 +7313,15 @@ const findKeyLikeTlc = (functionValue: FunctionValue, argument: Value) => {
       callTracedMethod(key, () => compareLikeTlc(key, target)),
     );
   }
-  const index = keys.findIndex((key) => callTracedMethod(key, () => equalsLikeTlc(key, argument)));
-  return index === -1 || keys === domain ? index : domain.indexOf(keys[index]);
+  for (let index = 0; index < keys.length; index++) {
+    const key = keys[index];
+    if (
+      setTrace.sets === undefined ? equalsLikeTlc(key, argument) : isTracedKeyEqual(key, argument)
+    ) {
+      return keys === domain ? index : domain.indexOf(key);
+    }
+  }
+  return -1;
 };
 
 const findKeyIndexLikeTlc = (

@@ -1375,7 +1375,11 @@ interface SolvedGraph {
   readonly owners: Int32Array;
 }
 
-type GraphResult = SolvedGraph | { readonly fpValid: false };
+interface InvalidReplay {
+  readonly fpValid: false;
+}
+
+const invalidReplay: InvalidReplay = { fpValid: false };
 
 export interface LocalFacts {
   rows: Uint32Array;
@@ -3959,21 +3963,18 @@ export const createDefinitionFacts = (
   const queueCapacity = definitionCount + 1;
   const workQueue = new Int32Array(queueCapacity);
   const inQueueBits = new Uint32Array((definitionCount + 31) >>> 5);
-  function solveGraph(
+  const solveGraph: {
+    (curLocalEdges: typeof localEdges, shouldUseFastFp: false, shouldUsePackFp: false): SolvedGraph;
+    (
+      curLocalEdges: typeof localEdges,
+      shouldUseFastFp: false | InvalidReplay,
+      shouldUsePackFp: false | InvalidReplay,
+    ): SolvedGraph | InvalidReplay;
+  } = <Failure extends InvalidReplay>(
     curLocalEdges: typeof localEdges,
-    shouldUseFastFp: false,
-    shouldUsePackFp: false,
-  ): SolvedGraph;
-  function solveGraph(
-    curLocalEdges: typeof localEdges,
-    shouldUseFastFp: boolean,
-    shouldUsePackFp: boolean,
-  ): GraphResult;
-  function solveGraph(
-    curLocalEdges: typeof localEdges,
-    shouldUseFastFp: boolean,
-    shouldUsePackFp: boolean,
-  ): GraphResult {
+    shouldUseFastFp: false | Failure,
+    shouldUsePackFp: false | Failure,
+  ): SolvedGraph | Failure => {
     const edgeStarts = curLocalEdges.edgeStarts;
     const callees = curLocalEdges.callees;
     const edgeFlags = curLocalEdges.edgeFlags;
@@ -4771,7 +4772,7 @@ export const createDefinitionFacts = (
         }
       }
     }
-    if (shouldSkip && !fpOk) return { fpValid: false };
+    if (shouldSkip && !fpOk) return shouldSkip;
     const levels = closeSingleWordReverse(
       local,
       words,
@@ -4859,7 +4860,7 @@ export const createDefinitionFacts = (
             1,
             pkSnap?.hookMaskPlain,
           );
-    if (shouldSkip && !fpOk) return { fpValid: false };
+    if (shouldSkip && !fpOk) return shouldSkip;
     const purity = new Uint32Array(definitionCount);
     {
       const drainPurity = (tailInit: number) => {
@@ -5099,7 +5100,7 @@ export const createDefinitionFacts = (
         }
       }
     }
-    if (shouldSkip && !fpOk) return { fpValid: false };
+    if (shouldSkip && !fpOk) return shouldSkip;
     const rows = reads;
     let hasTlcEval = false;
     let hasEffectful = false;
@@ -5128,8 +5129,12 @@ export const createDefinitionFacts = (
       edgeFlags,
       owners,
     };
-  }
-  let solved = solveGraph(localEdges, fastFixedPointActive, packFastFpActive);
+  };
+  let solved = solveGraph(
+    localEdges,
+    fastFixedPointActive && invalidReplay,
+    packFastFpActive && invalidReplay,
+  );
   if (!solved.fpValid) {
     if (packFastFpActive) {
       ensureResolvedPacks();
